@@ -13,7 +13,7 @@ import json
 import urllib.error
 import urllib.request
 
-from . import config, db
+from . import config, db, net
 
 API_URL = "https://api.telegram.org/bot{token}/{method}"
 LAST_HASH_KEY = "telegram_last_hash"
@@ -46,7 +46,8 @@ def _post(token: str, method: str, payload: dict, timeout: float = 10.0) -> dict
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout,
+                                    context=net.ssl_context()) as response:
             body = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         try:

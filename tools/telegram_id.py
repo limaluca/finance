@@ -20,7 +20,7 @@ import urllib.request
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import config  # noqa: E402
+from app import config, net  # noqa: E402
 
 API = "https://api.telegram.org/bot{token}/{method}"
 
@@ -29,7 +29,8 @@ def call(token: str, method: str, **params) -> dict:
     url = API.format(token=token, method=method)
     if params:
         url += "?" + urllib.parse.urlencode(params)
-    with urllib.request.urlopen(url, timeout=10) as response:
+    with urllib.request.urlopen(url, timeout=10,
+                                context=net.ssl_context()) as response:
         return json.loads(response.read().decode("utf-8"))
 
 

@@ -98,5 +98,5 @@ works.
 | `Telegram could not find that chat` | Press Start in the bot chat; recheck `TELEGRAM_CHAT_ID` |
 | `Telegram rejected the bot token` | Recheck `TELEGRAM_BOT_TOKEN`; regenerate with BotFather if leaked |
 | `could not reach Telegram` | No connection; the import still saved, retry later |
-| `TLS certificate problem` | macOS: run `/Applications/Python 3.*/Install Certificates.command` |
+| `TLS certificate problem` | Already fixed by the bundled `certifi`. If it persists (company proxy), set `TELEGRAM_CA_BUNDLE=/path/to/ca.pem` |
 | `the summary is N characters` | Should not happen; report it |

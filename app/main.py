@@ -42,12 +42,6 @@ UPLOAD_TEMPLATES = {
 OVERVIEW_INCOME_KEY = "overview_monthly_income_cents"
 OVERVIEW_SAVINGS_KEY = "overview_savings_cents"
 
-# Inter rows only belong to the bill that holds the November expenses
-# (Inter period 2026-10-23 .. 2026-11-22). Other statement lists hide them so
-# the Itaú bill is not mixed with the other card; choosing Inter in the Bank
-# filter still shows them explicitly.
-INTER_VISIBLE_STATEMENT = "2026-12"
-
 
 def parse_optional_positive_cents(raw: str) -> tuple[int | None, str | None]:
     """Blank clears an optional amount; nonblank values must be positive cents."""
@@ -273,12 +267,6 @@ def dashboard(request: Request):
     transactions = db.list_transactions(statement=selected_statement, category=category,
                                         search=search, sort=sort,
                                         direction=direction, bank=bank)
-    # Inter rows belong to the November-expenses bill only. Hide them from every
-    # other statement list, unless the Bank filter explicitly asks for Inter.
-    hidden_inter_count = 0
-    if bank != "Inter" and selected_statement != INTER_VISIBLE_STATEMENT:
-        hidden_inter_count = sum(1 for tx in transactions if tx["bank"] == "Inter")
-        transactions = [tx for tx in transactions if tx["bank"] != "Inter"]
     spending = sum(t["amount_cents"] for t in transactions if t["amount_cents"] > 0)
     credits = sum(t["amount_cents"] for t in transactions if t["amount_cents"] < 0)
 
@@ -332,7 +320,6 @@ def dashboard(request: Request):
         selected_category=category,
         search=search or "",
         selected_bank=bank,
-        hidden_inter_count=hidden_inter_count,
         recurring_other_count=(recurring_other_count
                                if selected_statement == building else 0),
         card_banks=card_banks,

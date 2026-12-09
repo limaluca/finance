@@ -46,7 +46,10 @@ HOOK_GUARD = {"AUTOCOMMIT_NO_HOOK_PUSH": "1"}
 def log(message: str) -> None:
     stamp = time.strftime("%Y-%m-%d %H:%M:%S")
     line = f"[{stamp}] {message}"
-    print(line, flush=True)
+    # When run in the background stdout already goes to the log file, so only
+    # echo to the terminal to avoid writing every line twice.
+    if sys.stdout.isatty():
+        print(line, flush=True)
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     with LOG_FILE.open("a", encoding="utf-8") as handle:
         handle.write(line + "\n")

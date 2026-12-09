@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Push every commit straight away, so nothing sits only on this machine.
+#
+# Installed into .git/hooks/post-commit by `finance autocommit start`. It never
+# fails a commit: an offline push is only noted, and the watcher retries later.
+#
+# Set AUTOCOMMIT_NO_HOOK_PUSH=1 to skip (the watcher does this, since it pushes
+# itself) and AUTOCOMMIT_REMOTE to use a remote other than origin.
+
+set -uo pipefail
+
+[ "${AUTOCOMMIT_NO_HOOK_PUSH:-0}" = "1" ] && exit 0
+
+branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || true)"
+case "$branch" in
+    ""|HEAD) exit 0 ;;   # detached HEAD: nothing to name in a push
+esac
+
+remote="${AUTOCOMMIT_REMOTE:-origin}"
+
+if git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+    git push "$remote" "$branch" >/dev/null 2>&1 || \
+        printf 'finance: could not push %s yet (will retry)\n' "$branch" >&2
+else
+    git push --set-upstream "$remote" "$branch" >/dev/null 2>&1 || \
+        printf 'finance: could not push %s yet (will retry)\n' "$branch" >&2
+fi
+
+exit 0

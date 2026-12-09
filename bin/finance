@@ -12,6 +12,8 @@
 #   finance export F   write all transactions to a CSV file
 #   finance check      test the screenshot parsers and merchant name rules
 #   finance reparse    re-read stored imports after a parser change
+#   finance autocommit start|stop|status|once
+#                      commit and push automatically after edits settle
 #   finance shell      open a Python shell with the app importable
 #   finance install    put `finance` on your PATH so it works from anywhere
 #   finance doctor     check the install and report anything broken
@@ -327,9 +329,114 @@ cmd_status () {
     if curl -fsS "$URL/health" 2>/dev/null; then echo; fi
 }
 
+AC_PID_FILE="$RUN_DIR/autocommit.pid"
+AC_LOG_FILE="$RUN_DIR/autocommit.log"
+AC_HOOK="$ROOT/.git/hooks/post-commit"
+
+ac_pid () {
+    [ -f "$AC_PID_FILE" ] || return 1
+    local pid
+    pid="$(cat "$AC_PID_FILE" 2>/dev/null || true)"
+    [ -n "$pid" ] || return 1
+    if kill -0 "$pid" 2>/dev/null; then
+        printf '%s' "$pid"
+        return 0
+    fi
+    rm -f "$AC_PID_FILE"
+    return 1
+}
+
+install_autocommit_hook () {
+    [ -d "$ROOT/.git/hooks" ] || return 0
+    cp "$ROOT/tools/git-hooks/post-commit" "$AC_HOOK"
+    chmod +x "$AC_HOOK"
+    say "hook installed at $AC_HOOK"
+}
+
+cmd_autocommit () {
+    local action="${1:-status}" pid
+    case "$action" in
+        start)
+            ensure_venv
+            mkdir -p "$RUN_DIR"
+            install_autocommit_hook
+            if pid="$(ac_pid)"; then
+                say "Autocommit already running (pid $pid)."
+                return 0
+            fi
+            cd "$ROOT"
+            "$PYTHON" - "$PYTHON" "$ROOT" "$AC_LOG_FILE" <<'LAUNCH'
+import pathlib, subprocess, sys
+python, root, log_path = sys.argv[1:4]
+with open(log_path, "ab") as log:
+    subprocess.Popen([python, "tools/autocommit.py"], cwd=root,
+                     stdout=log, stderr=log, stdin=subprocess.DEVNULL,
+                     start_new_session=True)
+LAUNCH
+            for _ in $(seq 1 20); do
+                if pid="$(ac_pid)"; then
+                    say "Autocommit running (pid $pid, log: $AC_LOG_FILE)."
+                    say "It commits ${AUTOCOMMIT_QUIET_SECONDS:-60}s after the last edit and pushes to ${AUTOCOMMIT_REMOTE:-origin}."
+                    return 0
+                fi
+                sleep 0.2
+            done
+            say "Autocommit did not start. Last lines of $AC_LOG_FILE:"
+            tail -n 20 "$AC_LOG_FILE" 2>/dev/null || true
+            return 1
+            ;;
+        stop)
+            if pid="$(ac_pid)"; then
+                kill "$pid" 2>/dev/null || true
+                for _ in $(seq 1 20); do
+                    kill -0 "$pid" 2>/dev/null || break
+                    sleep 0.1
+                done
+                kill -9 "$pid" 2>/dev/null || true
+                rm -f "$AC_PID_FILE"
+                say "Autocommit stopped."
+            else
+                say "Autocommit is not running."
+            fi
+            ;;
+        once)
+            ensure_venv
+            install_autocommit_hook
+            cd "$ROOT" && "$PYTHON" tools/autocommit.py --once
+            ;;
+        status)
+            if pid="$(ac_pid)"; then
+                say "running   pid $pid"
+            else
+                say "stopped"
+            fi
+            say "branch    $(git -C "$ROOT" rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
+            say "remote    ${AUTOCOMMIT_REMOTE:-origin}"
+            say "quiet     ${AUTOCOMMIT_QUIET_SECONDS:-60}s after the last edit"
+            if [ -x "$AC_HOOK" ]; then
+                say "hook      post-commit installed (pushes on every commit)"
+            else
+                say "hook      not installed (run: finance autocommit start)"
+            fi
+            say "log       $AC_LOG_FILE"
+            if [ -f "$AC_LOG_FILE" ]; then
+                say "--- last 5 lines ---"
+                tail -n 5 "$AC_LOG_FILE"
+            fi
+            ;;
+        *)
+            die "usage: finance autocommit start|stop|status|once"
+            ;;
+    esac
+}
+
 case "${1:-up}" in
     up|"")      cmd_start; cmd_open ;;
     start)      cmd_start ;;
+    stop)       cmd_stop ;;
+    restart)    cmd_stop; cmd_start ;;
+    status)     cmd_status ;;
+    autocommit) shift; cmd_autocommit "$@" ;;
     stop)       cmd_stop ;;
     restart)    cmd_stop; cmd_start ;;
     status)     cmd_status ;;

@@ -9,6 +9,21 @@ from datetime import date
 
 from . import commitments, db, statement
 
+# Settings written by the Overview page. Kept here so the Summary, Overview and
+# the Telegram graphic all read the same keys.
+INCOME_KEY = "overview_monthly_income_cents"
+SAVINGS_KEY = "overview_savings_cents"
+
+
+def _setting_cents(key: str) -> int | None:
+    raw = db.get_setting(key)
+    if raw is None or not str(raw).strip():
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        return None
+
 
 def statement_month_for(month: str, today: date | None = None) -> str:
     """Maps a calendar month to the card statement that holds its bills.
@@ -98,6 +113,22 @@ def month_view(month: str | None = None, today: date | None = None) -> dict:
     next_installments = commitments.installment_totals(installment_rows,
                                                        next_month)
 
+    # Six upcoming months for the little column chart in the Telegram graphic.
+    installment_months = []
+    for offset in range(1, 7):
+        ahead = db.shift_month(month, offset)
+        ahead_totals = commitments.installment_totals(installment_rows, ahead)
+        installment_months.append({
+            "month": ahead,
+            "cents": ahead_totals["monthly_cents"],
+        })
+
+    income_cents = _setting_cents(INCOME_KEY)
+    savings_cents = _setting_cents(SAVINGS_KEY)
+    monthly_total = parts["monthly_total"]
+    free_cents = (income_cents - monthly_total
+                  if income_cents is not None else None)
+
     last_import = db.latest_import_at()
     days_stale = None
     if last_import:
@@ -114,6 +145,10 @@ def month_view(month: str | None = None, today: date | None = None) -> dict:
         "statement_month": statement_month,
         "cards": cards,
         "components": parts,
+        "income_cents": income_cents,
+        "savings_cents": savings_cents,
+        "free_cents": free_cents,
+        "installment_months": installment_months,
         "next_month_installments_cents": next_installments["monthly_cents"],
         "next_month_installments_count": next_installments["due_count"],
         "top_categories": top_categories,

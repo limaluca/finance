@@ -23,6 +23,8 @@ from starlette.datastructures import UploadFile
 from . import categorize as categorize_mod
 from . import (budget, commitments, config, csv_io, db, dedupe, merchants, ocr,
                itau_parser, parsing, statement)
+from .reporting import INCOME_KEY as OVERVIEW_INCOME_KEY
+from .reporting import SAVINGS_KEY as OVERVIEW_SAVINGS_KEY
 from .reporting import components as _summary_components
 from .reporting import statement_month_for as _summary_statement_month
 
@@ -41,8 +43,8 @@ UPLOAD_TEMPLATES = {
     "inter": "Inter screenshots (notifications and statement list)",
     "wallet": "Apple Wallet transaction list",
 }
-OVERVIEW_INCOME_KEY = "overview_monthly_income_cents"
-OVERVIEW_SAVINGS_KEY = "overview_savings_cents"
+# Overview settings keys live in `app/reporting.py`; imported above as
+# OVERVIEW_INCOME_KEY / OVERVIEW_SAVINGS_KEY so both pages share them.
 
 
 def parse_optional_positive_cents(raw: str) -> tuple[int | None, str | None]:

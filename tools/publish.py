@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Publish the financial summary to Telegram.
 
-    tools/publish.py              send now (skips an identical summary)
-    tools/publish.py --dry-run    print exactly what would be sent
+    tools/publish.py              send the Win98 card + caption (default)
+    tools/publish.py --text       send the plain text summary instead
+    tools/publish.py --dry-run    write data/preview.png and print the caption
     tools/publish.py --force      send even if nothing changed
     tools/publish.py --month 2026-12
 
@@ -15,16 +16,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import snapshot, telegram  # noqa: E402
+from app import chart, config, snapshot, telegram  # noqa: E402
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Send the monthly summary to Telegram.")
     parser.add_argument("--dry-run", action="store_true",
-                        help="print the message instead of sending it")
+                        help="render without sending (writes data/preview.png)")
     parser.add_argument("--force", action="store_true",
                         help="send even when the summary is unchanged")
+    parser.add_argument("--text", action="store_true",
+                        help="send the plain text message instead of the image")
     parser.add_argument("--month", metavar="YYYY-MM",
                         help="calendar month to summarise (default: this month)")
     args = parser.parse_args()
@@ -34,19 +37,31 @@ def main() -> int:
         print("error: --month must look like 2026-12", file=sys.stderr)
         return 2
 
+    image = not args.text
     if args.dry_run:
-        print(snapshot.to_plain(snapshot.render_text(
-            snapshot.build_view(args.month))))
+        view = snapshot.build_view(args.month)
+        if image:
+            png = chart.render_summary_png(view)
+            target = config.DATA_DIR / "preview.png"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(png)
+            print(f"Wrote {target} ({len(png)} bytes, 1080x1500).")
+            print()
+            print(chart.caption_for(view))
+        else:
+            print(snapshot.to_plain(snapshot.render_text(view)))
         return 0
 
     try:
-        result = telegram.publish(month=args.month, force=args.force)
+        result = telegram.publish(month=args.month, force=args.force,
+                                  image=image)
     except telegram.TelegramError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
     if result.get("sent"):
-        print(f"Sent the summary ({result['chars']} characters).")
+        kind = "card" if result.get("mode") == "image" else "summary"
+        print(f"Sent the {kind} ({result['chars']} caption characters).")
     else:
         print("Nothing sent: the summary is unchanged since last time. "
               "Use --force to send it again.")

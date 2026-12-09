@@ -12,6 +12,7 @@ import hashlib
 import json
 import urllib.error
 import urllib.request
+import uuid
 
 from . import config, db, net
 
@@ -19,6 +20,7 @@ API_URL = "https://api.telegram.org/bot{token}/{method}"
 LAST_HASH_KEY = "telegram_last_hash"
 LAST_SENT_KEY = "telegram_last_sent_at"
 MAX_TEXT = 4096          # Telegram's limit for a single message
+MAX_CAPTION = 1024       # photo captions are shorter
 
 
 class TelegramError(RuntimeError):
@@ -45,6 +47,10 @@ def _post(token: str, method: str, payload: dict, timeout: float = 10.0) -> dict
         API_URL.format(token=token, method=method),
         data=json.dumps(payload).encode("utf-8"),
         headers={"Content-Type": "application/json"})
+    return _response_json(request, timeout)
+
+
+def _response_json(request: urllib.request.Request, timeout: float) -> dict:
     try:
         with urllib.request.urlopen(request, timeout=timeout,
                                     context=net.ssl_context()) as response:
@@ -82,34 +88,98 @@ def send_message(text: str, token: str | None = None,
     })
 
 
+def _multipart(fields: dict[str, str], file_field: str, filename: str,
+               content: bytes, mime: str) -> tuple[bytes, str]:
+    boundary = f"----finance{uuid.uuid4().hex}"
+    chunks: list[bytes] = []
+    for name, value in fields.items():
+        chunks.append(f"--{boundary}\r\n".encode())
+        chunks.append(
+            f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode())
+        chunks.append(str(value).encode("utf-8") + b"\r\n")
+    chunks.append(f"--{boundary}\r\n".encode())
+    chunks.append(f'Content-Disposition: form-data; name="{file_field}"; '
+                  f'filename="{filename}"\r\n'.encode())
+    chunks.append(f"Content-Type: {mime}\r\n\r\n".encode())
+    chunks.append(content + b"\r\n")
+    chunks.append(f"--{boundary}--\r\n".encode())
+    return b"".join(chunks), boundary
+
+
+def send_photo(png: bytes, caption: str = "", token: str | None = None,
+               chat_id: str | None = None, silent: bool = True) -> dict:
+    """Upload the summary card as a photo with a short caption."""
+    token = token or config.TELEGRAM_BOT_TOKEN
+    chat_id = chat_id or config.TELEGRAM_CHAT_ID
+    if not token or not chat_id:
+        raise TelegramError(
+            "Telegram is not configured. Put TELEGRAM_BOT_TOKEN and "
+            "TELEGRAM_CHAT_ID in .env, then restart the app.")
+    if len(caption) > MAX_CAPTION:
+        caption = caption[:MAX_CAPTION - 1] + "…"
+    fields = {
+        "chat_id": chat_id,
+        "caption": caption,
+        "parse_mode": "HTML",
+        "disable_notification": "true" if silent else "false",
+    }
+    body, boundary = _multipart(fields, "photo", "resumo.png", png, "image/png")
+    request = urllib.request.Request(
+        API_URL.format(token=token, method="sendPhoto"),
+        data=body,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    return _response_json(request, timeout=30)
+
+
 def publish(text: str | None = None, force: bool = False,
-            month: str | None = None, transport=None) -> dict:
+            month: str | None = None, image: bool = True,
+            transport=None, photo_transport=None) -> dict:
     """Send the summary, skipping an identical one unless `force`.
 
-    `transport` exists for tests: pass a function taking the text instead of
-    talking to the network.
+    `transport` and `photo_transport` exist for tests: pass a function taking
+    the text or the PNG bytes instead of talking to the network. If rendering or
+    uploading the image fails, the plain text message is sent instead.
     """
-    view = None
-    if text is None:
-        from . import snapshot
+    from . import chart, snapshot
 
+    view = None
+    png: bytes | None = None
+    if text is None:
         view = snapshot.build_view(month)
-        text = snapshot.render_text(view)
+        if image:
+            try:
+                png = chart.render_summary_png(view)
+                text = chart.caption_for(view)
+            except Exception as exc:  # noqa: BLE001 - never lose the summary
+                print(f"summary image failed, sending text instead ({exc})")
+                image = False
+        if not image:
+            text = snapshot.render_text(view)
 
     # Compare the data, not the rendered text: the message carries a time stamp,
     # so hashing the text would make every send look like a change.
-    digest = (hashlib.sha256(json.dumps(view, sort_keys=True, default=str)
-                             .encode("utf-8")).hexdigest()
-              if view is not None
-              else hashlib.sha256(text.encode("utf-8")).hexdigest())
+    payload = {"mode": "image" if image else "text"}
+    if view is not None:
+        payload["view"] = view
+        digest = hashlib.sha256(
+            json.dumps(payload, sort_keys=True, default=str)
+            .encode("utf-8")).hexdigest()
+    else:
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     if not force and db.get_setting(LAST_HASH_KEY) == digest:
-        return {"sent": False, "reason": "unchanged", "chars": len(text)}
+        return {"sent": False, "reason": "unchanged", "chars": len(text),
+                "mode": payload["mode"]}
 
-    if transport is not None:
+    if image and png is not None:
+        if photo_transport is not None:
+            photo_transport(png, text)
+        else:
+            send_photo(png, text)
+    elif transport is not None:
         transport(text)
     else:
         send_message(text)
 
     db.set_setting(LAST_HASH_KEY, digest)
     db.set_setting(LAST_SENT_KEY, db.now_iso())
-    return {"sent": True, "chars": len(text)}
+    return {"sent": True, "chars": len(text), "mode": payload["mode"]}

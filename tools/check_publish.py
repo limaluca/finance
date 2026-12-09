@@ -1,19 +1,24 @@
-"""Checks for the Telegram summary: numbers, rendering, and safe publishing.
+"""Checks for the Telegram summary card: numbers, rendering, safe publishing.
 
-Uses a temporary SQLite database and a fake transport, so it never opens the
+Uses a temporary SQLite database and fake transports, so it never opens the
 personal finance database and never talks to Telegram.
 
     tools/check_publish.py
 """
 
-import tempfile
+import io
 import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import config, db, reporting, snapshot, telegram  # noqa: E402
+from PIL import Image  # noqa: E402
+
+from app import chart, config, db, reporting, snapshot, telegram  # noqa: E402
+
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
 def run() -> int:
@@ -74,6 +79,9 @@ def run() -> int:
                   view["days_stale"] == 0, str(view["days_stale"]))
             check("top categories are ranked",
                   view["top_categories"][0]["category"] == "Groceries")
+            check("six upcoming months are provided",
+                  len(view["installment_months"]) == 6)
+            check("income is unset by default", view["income_cents"] is None)
 
             text = snapshot.render_text(view)
             check("message names the open bill", "fatura em aberto" in text)
@@ -84,18 +92,67 @@ def run() -> int:
             check("plain text has no markup",
                   "<pre>" not in snapshot.to_plain(text))
 
-            sent: list[str] = []
+            # --- the Win98 card -----------------------------------------
+            png = chart.render_summary_png(view)
+            check("card is a PNG", png.startswith(PNG_MAGIC))
+            card = Image.open(io.BytesIO(png))
+            check("card is portrait 1080x1500", card.size == (1080, 1500),
+                  str(card.size))
+            check("card is phone-sized", len(png) < 5 * 1024 * 1024,
+                  str(len(png)))
+            caption = chart.caption_for(view)
+            check("caption fits Telegram", len(caption) <= telegram.MAX_CAPTION,
+                  str(len(caption)))
+            check("caption carries freshness", "Atualizado" in caption)
+            check("card renders without income",
+                  chart.render_summary_png(view).startswith(PNG_MAGIC))
+
+            db.set_setting(reporting.INCOME_KEY, "10000")   # R$ 100,00
+            db.set_setting(reporting.SAVINGS_KEY, "50000")
+            poor = reporting.month_view(month, today)
+            check("free money can go negative", poor["free_cents"] < 0,
+                  str(poor["free_cents"]))
+            check("card renders when over budget",
+                  chart.render_summary_png(poor).startswith(PNG_MAGIC))
+            check("savings are picked up", poor["savings_cents"] == 50000)
+
+            db.set_setting(reporting.INCOME_KEY, "500000")  # R$ 5.000,00
+            rich = reporting.month_view(month, today)
+            check("caption shows free money when income is set",
+                  "Livre" in chart.caption_for(rich))
+
+            # --- publishing ---------------------------------------------
+            photos: list[tuple[bytes, str]] = []
+            texts: list[str] = []
             config.TELEGRAM_BOT_TOKEN = "test-token"
             config.TELEGRAM_CHAT_ID = "12345"
-            first = telegram.publish(month=month, transport=sent.append)
-            check("publish sends once", first.get("sent") is True
-                  and len(sent) == 1, str(first))
-            second = telegram.publish(month=month, transport=sent.append)
-            check("unchanged summary is skipped",
-                  second.get("sent") is False and len(sent) == 1, str(second))
+
+            first = telegram.publish(month=month, photo_transport=lambda p, c: photos.append((p, c)),
+                                     transport=texts.append)
+            check("publish sends the card", first.get("sent") is True
+                  and first.get("mode") == "image" and len(photos) == 1,
+                  str(first))
+            second = telegram.publish(month=month,
+                                      photo_transport=lambda p, c: photos.append((p, c)),
+                                      transport=texts.append)
+            check("unchanged card is skipped",
+                  second.get("sent") is False and len(photos) == 1, str(second))
             third = telegram.publish(month=month, force=True,
-                                     transport=sent.append)
-            check("force resends", third.get("sent") is True and len(sent) == 2)
+                                     photo_transport=lambda p, c: photos.append((p, c)),
+                                     transport=texts.append)
+            check("force resends the card", third.get("sent") is True
+                  and len(photos) == 2)
+            check("no text message alongside the card", texts == [])
+
+            text_send = telegram.publish(month=month, image=False,
+                                         transport=texts.append,
+                                         photo_transport=lambda p, c: photos.append((p, c)))
+            check("text mode switches payload", text_send.get("mode") == "text"
+                  and len(texts) == 1 and len(photos) == 2, str(text_send))
+            check("mode is part of the de-duplication key",
+                  telegram.publish(month=month,
+                                   photo_transport=lambda p, c: photos.append((p, c)),
+                                   transport=texts.append).get("sent") is True)
             check("last send time is stored",
                   bool(db.get_setting(telegram.LAST_SENT_KEY)))
 
@@ -109,19 +166,19 @@ def run() -> int:
                 check("missing token is a clear error", False)
 
             config.TELEGRAM_BOT_TOKEN = "test-token"
-            sent.clear()
+            photos.clear()
             from app import main
 
-            # Force the "changed" path and swap the transport, so the hook's
-            # behaviour is checked without any network call.
+            # Force the "changed" path and swap the uploader, so the import hook
+            # is checked without any network call.
             db.set_setting(telegram.LAST_HASH_KEY, "stale")
-            original_send = telegram.send_message
-            telegram.send_message = lambda text, *a, **kw: sent.append(text) or {}
+            original_photo = telegram.send_photo
+            telegram.send_photo = lambda png, caption, *a, **kw: photos.append((png, caption))
             try:
                 main._publish_after_import()
             finally:
-                telegram.send_message = original_send
-            check("import hook publishes with a token", len(sent) == 1)
+                telegram.send_photo = original_photo
+            check("import hook publishes the card", len(photos) == 1)
     finally:
         config.DB_PATH = old_db_path
         config.TELEGRAM_BOT_TOKEN = old_token

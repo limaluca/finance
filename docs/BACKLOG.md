@@ -12,11 +12,6 @@ Captured from the app review on 2026-12-09. Ordered by importance.
 
 ## High
 
-- **Large uncommitted working tree.** ~1,600 lines across `app/` and templates
-  are uncommitted, plus untracked `app/itau_parser.py`, `overview.html`,
-  `settings.html`, `recurring_categories.html`, `docs/specs/financial-overview/`,
-  and `tools/check_overview.py`. Commit or move to a branch so the work is
-  recoverable.
 - **Documentation drift.** `README.md` still describes older behavior
   (Inter-only, cutoff 21). Update it for Itaú, per-bank cutoffs, upload
   templates, Overview, and the new settings pages.
@@ -33,6 +28,26 @@ Captured from the app review on 2026-12-09. Ordered by importance.
 - **Strict same-day dedupe.** Same merchant + same amount + same day is always an
   "exact" duplicate and is blocked. Consider a way to override for genuinely
   repeated identical purchases.
+
+## Planned
+
+- **Telegram always-on answers (phase 3).** The bot only publishes today; it
+  never replies. To answer `/resumo`, `/grafico` and `/fatura` with the Mac
+  closed, the snapshot has to live off the machine and something must receive
+  Telegram's webhook:
+  - `finance publish --upload` stores `summary.json` and `resumo.png` in
+    Cloudflare KV through an authenticated `POST /publish`.
+  - A Worker exposes `POST /tg/<secret>` as the Telegram webhook and answers the
+    commands from KV; `/grafico` re-sends the stored PNG.
+  - Config: `WORKER_URL`, `WORKER_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, kept in
+    `.env` and never committed.
+  - Reject any chat id other than `TELEGRAM_CHAT_ID`, so the endpoint cannot leak
+    figures to a stranger who finds the URL.
+  - Cloudflare's free tier (100k requests/day) is far above this use.
+  - Degradation is graceful: if the Worker is down, the last published message
+    is still readable in the chat.
+  - Acceptance: with the Mac asleep, `/grafico` returns the last card and
+    `/resumo` the last text, both within two seconds.
 
 ## Low
 

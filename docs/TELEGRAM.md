@@ -12,11 +12,16 @@ It publishes at two moments:
    refreshes the "Atualizado há N dias" line.
 
 ```sh
-finance publish --dry-run    # preview exactly what will be sent
-finance publish              # send now (identical summary is skipped)
+finance publish --dry-run    # renders data/preview.png and prints the caption
+finance publish              # send the card (identical summary is skipped)
 finance publish --force      # send even if nothing changed
+finance publish --text       # send the plain text summary instead
 finance publish --month 2026-11
 ```
+
+`--dry-run` writes `data/preview.png`, so you can open the card before it goes
+out. If rendering or the photo upload fails, the text message is sent instead —
+the summary is never lost.
 
 ## Daily send
 
@@ -84,17 +89,24 @@ finance publish             # sends it
 
 ## What gets sent
 
-- Open bill per card: purchases, installments, total, and the statement period
-- Month commitments: installments, subscriptions, fixed bills, month total
-- Next month's installments
-- Top three categories
-- Freshness: "Atualizado há 3 dias · 369 lançamentos"
+A **Windows 98 style card** (1080×1500 PNG) with a short caption:
 
-The last line is deliberate: publishing is manual, so the message tells you when
-the numbers were last refreshed.
+- Income, month total and a segmented progress bar; `Livre` in green, or maroon
+  when the month costs more than you earn
+- Composition: card purchases, installments, subscriptions, fixed bills
+- Open bill per card, with its statement period
+- Installments for the next six months
+- Reserva, when set in Overview
+- Status bar with freshness and the render time
 
-Nothing is invented: the totals come from `app/reporting.month_view`, the same
-code the Summary page renders.
+The income comes from Overview → Settings. If it is unset, the card still
+renders and says `Renda não definida`; percentages are omitted.
+
+`finance publish --text` sends the older text-only message instead.
+
+The totals come from `app/reporting.month_view`, the same code the Summary page
+renders. Per-card bills are display only and are never added to the monthly
+total twice.
 
 ## Privacy and safety
 
@@ -120,3 +132,4 @@ works.
 | `could not reach Telegram` | No connection; the import still saved, retry later |
 | `TLS certificate problem` | Already fixed by the bundled `certifi`. If it persists (company proxy), set `TELEGRAM_CA_BUNDLE=/path/to/ca.pem` |
 | `the summary is N characters` | Should not happen; report it |
+| No photo, text arrived instead | Image rendering or upload failed; the caption still carries the totals. `finance publish --dry-run` shows the error |

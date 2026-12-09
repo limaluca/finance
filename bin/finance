@@ -13,6 +13,8 @@
 #   finance check      test the screenshot parsers and merchant name rules
 #   finance reparse    re-read stored imports after a parser change
 #   finance publish    send the monthly summary to Telegram
+#   finance schedule start [HH:MM]|stop|run|status
+#                      send the summary automatically once a day
 #   finance telegram-id
 #                      check the bot setup and print your chat id
 #   finance autocommit start|stop|status|once
@@ -336,6 +338,11 @@ AC_PID_FILE="$RUN_DIR/autocommit.pid"
 AC_LOG_FILE="$RUN_DIR/autocommit.log"
 AC_HOOK="$ROOT/.git/hooks/post-commit"
 
+SCHEDULE_LABEL="com.limaluca.finance.publish"
+SCHEDULE_PLIST="$HOME/Library/LaunchAgents/$SCHEDULE_LABEL.plist"
+SCHEDULE_LOG="$RUN_DIR/publish.log"
+SCHEDULE_DOMAIN="gui/$(id -u)"
+
 ac_pid () {
     [ -f "$AC_PID_FILE" ] || return 1
     local pid
@@ -433,6 +440,93 @@ LAUNCH
     esac
 }
 
+cmd_schedule () {
+    local action="${1:-status}" at="${2:-21:00}" hour minute
+    case "$action" in
+        start)
+            ensure_venv
+            mkdir -p "$HOME/Library/LaunchAgents" "$RUN_DIR"
+            case "$at" in
+                [0-9]:[0-9][0-9]) at="0$at" ;;
+                [0-9][0-9]:[0-9][0-9]) ;;
+                *) die "usage: finance schedule start [HH:MM]  (for example 21:00)" ;;
+            esac
+            hour="${at%%:*}"
+            minute="${at##*:}"
+            [ "$hour" -le 23 ] && [ "$minute" -le 59 ] \
+                || die "usage: finance schedule start [HH:MM]  (24-hour clock)"
+
+            # launchd runs this on the calendar; if the Mac is asleep it fires on
+            # wake. --force makes it a daily heartbeat with an accurate age line.
+            cat > "$SCHEDULE_PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>$SCHEDULE_LABEL</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>$PYTHON</string>
+        <string>$ROOT/tools/publish.py</string>
+        <string>--force</string>
+    </array>
+    <key>WorkingDirectory</key><string>$ROOT</string>
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key><integer>$hour</integer>
+        <key>Minute</key><integer>$minute</integer>
+    </dict>
+    <key>StandardOutPath</key><string>$SCHEDULE_LOG</string>
+    <key>StandardErrorPath</key><string>$SCHEDULE_LOG</string>
+    <key>RunAtLoad</key><false/>
+</dict>
+</plist>
+PLIST
+
+            launchctl bootout "$SCHEDULE_DOMAIN/$SCHEDULE_LABEL" 2>/dev/null || true
+            launchctl enable "$SCHEDULE_DOMAIN/$SCHEDULE_LABEL" 2>/dev/null || true
+            if ! launchctl bootstrap "$SCHEDULE_DOMAIN" "$SCHEDULE_PLIST" 2>/dev/null; then
+                launchctl load -w "$SCHEDULE_PLIST" \
+                    || die "could not load $SCHEDULE_PLIST"
+            fi
+            say "Daily summary scheduled for $at (local time)."
+            say "If the Mac is asleep at $at, it sends when it wakes."
+            ;;
+        stop)
+            launchctl bootout "$SCHEDULE_DOMAIN/$SCHEDULE_LABEL" 2>/dev/null || true
+            launchctl remove "$SCHEDULE_LABEL" 2>/dev/null || true
+            rm -f "$SCHEDULE_PLIST"
+            say "Daily summary stopped."
+            ;;
+        run)
+            launchctl kickstart -k "$SCHEDULE_DOMAIN/$SCHEDULE_LABEL" 2>/dev/null \
+                || die "the daily summary is not scheduled; run: finance schedule start"
+            say "Ran the scheduled job now. Check $SCHEDULE_LOG."
+            ;;
+        status)
+            if [ -f "$SCHEDULE_PLIST" ]; then
+                say "plist     $SCHEDULE_PLIST"
+                if launchctl print "$SCHEDULE_DOMAIN/$SCHEDULE_LABEL" >/dev/null 2>&1; then
+                    say "state     loaded"
+                else
+                    say "state     installed but not loaded"
+                fi
+                say "time      $(/usr/libexec/PlistBuddy -c 'Print :StartCalendarInterval:Hour' "$SCHEDULE_PLIST" 2>/dev/null):$(printf '%02d' "$(/usr/libexec/PlistBuddy -c 'Print :StartCalendarInterval:Minute' "$SCHEDULE_PLIST" 2>/dev/null || echo 0)")"
+            else
+                say "state     not scheduled (run: finance schedule start)"
+            fi
+            say "log       $SCHEDULE_LOG"
+            if [ -f "$SCHEDULE_LOG" ]; then
+                say "--- last 5 lines ---"
+                tail -n 5 "$SCHEDULE_LOG"
+            fi
+            ;;
+        *)
+            die "usage: finance schedule start [HH:MM] | stop | run | status"
+            ;;
+    esac
+}
+
 case "${1:-up}" in
     up|"")      cmd_start; cmd_open ;;
     start)      cmd_start ;;
@@ -440,6 +534,7 @@ case "${1:-up}" in
     restart)    cmd_stop; cmd_start ;;
     status)     cmd_status ;;
     autocommit) shift; cmd_autocommit "$@" ;;
+    schedule)   shift; cmd_schedule "$@" ;;
     stop)       cmd_stop ;;
     restart)    cmd_stop; cmd_start ;;
     status)     cmd_status ;;

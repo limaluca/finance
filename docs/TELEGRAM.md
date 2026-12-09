@@ -4,6 +4,13 @@ A one-way publish of the monthly summary to a private Telegram chat. Nothing
 stays online: your machine sends a message, Telegram stores it, and you read it
 days later with the laptop closed.
 
+It publishes at two moments:
+
+1. **After an import is saved** — you upload the screenshots, the summary
+   follows automatically. Repeated saves of unchanged numbers are skipped.
+2. **Once a day at a set time** (21:00 by default) — a heartbeat that also
+   refreshes the "Atualizado há N dias" line.
+
 ```sh
 finance publish --dry-run    # preview exactly what will be sent
 finance publish              # send now (identical summary is skipped)
@@ -11,7 +18,20 @@ finance publish --force      # send even if nothing changed
 finance publish --month 2026-11
 ```
 
-It also runs automatically after an import is saved, unless disabled.
+## Daily send
+
+```sh
+finance schedule start          # every day at 21:00
+finance schedule start 08:30    # or another 24-hour time
+finance schedule status         # is it loaded? what time? last log lines
+finance schedule run            # send now, exactly as the scheduled job would
+finance schedule stop           # remove it
+```
+
+It uses a macOS LaunchAgent, so it survives reboots. If the Mac is asleep at the
+set time, macOS runs the job when it wakes. It always sends, because its job is
+to report how stale the numbers are.
+
 
 ## Setup once
 

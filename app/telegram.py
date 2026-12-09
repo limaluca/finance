@@ -89,16 +89,19 @@ def publish(text: str | None = None, force: bool = False,
     `transport` exists for tests: pass a function taking the text instead of
     talking to the network.
     """
+    view = None
     if text is None:
         from . import snapshot
 
-        if month is None:
-            # `publish()` may run before a request context; build the view here.
-            text = snapshot.render_text(snapshot.build_view())
-        else:
-            text = snapshot.render_text(snapshot.build_view(month))
+        view = snapshot.build_view(month)
+        text = snapshot.render_text(view)
 
-    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    # Compare the data, not the rendered text: the message carries a time stamp,
+    # so hashing the text would make every send look like a change.
+    digest = (hashlib.sha256(json.dumps(view, sort_keys=True, default=str)
+                             .encode("utf-8")).hexdigest()
+              if view is not None
+              else hashlib.sha256(text.encode("utf-8")).hexdigest())
     if not force and db.get_setting(LAST_HASH_KEY) == digest:
         return {"sent": False, "reason": "unchanged", "chars": len(text)}
 

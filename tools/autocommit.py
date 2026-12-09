@@ -42,13 +42,16 @@ MESSAGE = os.environ.get("AUTOCOMMIT_MESSAGE", "Auto-commit")
 # Set while this program commits, so the post-commit hook does not push twice.
 HOOK_GUARD = {"AUTOCOMMIT_NO_HOOK_PUSH": "1"}
 
+# `--once` is run by hand, so echo its result even when stdout is a pipe.
+ALWAYS_ECHO = False
+
 
 def log(message: str) -> None:
     stamp = time.strftime("%Y-%m-%d %H:%M:%S")
     line = f"[{stamp}] {message}"
     # When run in the background stdout already goes to the log file, so only
     # echo to the terminal to avoid writing every line twice.
-    if sys.stdout.isatty():
+    if ALWAYS_ECHO or sys.stdout.isatty():
         print(line, flush=True)
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     with LOG_FILE.open("a", encoding="utf-8") as handle:
@@ -206,11 +209,13 @@ def watch() -> int:
 
 
 def main() -> int:
+    global ALWAYS_ECHO
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--once", action="store_true",
                         help="run a single commit/push pass and exit")
     args = parser.parse_args()
     if args.once:
+        ALWAYS_ECHO = True
         if not has_changes() and ahead_of_remote() == 0:
             log("nothing to commit; already in sync")
             return 0

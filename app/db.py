@@ -271,6 +271,21 @@ def create_import(filename: str, original_name: str, engine: str, raw_text: str,
         return int(cur.lastrowid)
 
 
+def latest_import_at() -> str | None:
+    """When the most recent saved batch was imported, UTC ISO text."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT MAX(created_at) AS latest FROM imports WHERE status='saved'"
+        ).fetchone()
+    return row["latest"] if row and row["latest"] else None
+
+
+def count_transactions() -> int:
+    with connect() as conn:
+        return int(conn.execute(
+            "SELECT COUNT(*) AS n FROM transactions").fetchone()["n"])
+
+
 def latest_statement_total(bank: str, month: str) -> int | None:
     """Latest confirmed statement amount captured from a saved screenshot batch."""
     with connect() as conn:

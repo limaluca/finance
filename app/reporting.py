@@ -1,0 +1,123 @@
+"""Summary maths shared by the Summary page and the Telegram snapshot.
+
+Keeping these numbers in one place means the message you read on your phone is
+computed exactly like the page you review on the laptop. `app/main.py` imports
+`components` and `statement_month_for` from here under its old private names.
+"""
+
+from datetime import date
+
+from . import commitments, db, statement
+
+
+def statement_month_for(month: str, today: date | None = None) -> str:
+    """Maps a calendar month to the card statement that holds its bills.
+
+    The Summary page is organised by calendar month (what you earn and spend in
+    December), while the card bill for those purchases closes in January.
+    """
+    today = today or date.today()
+    current_month = commitments.this_month(today)
+    anchor = statement.current_statement(today, bank="Itaú")
+    return db.shift_month(anchor, db.months_between(current_month, month))
+
+
+def components(month: str, transactions, installment_rows,
+               subscription_rows, fixed_rows) -> dict:
+    """The four totals shared by Summary and Overview."""
+    # Negative rows are refunds/estornos; net them off the card total.
+    card_cents = sum(tx["amount_cents"] for tx in transactions
+                     if not tx["is_subscription"])
+    installments = commitments.installment_totals(installment_rows, month)
+    subscriptions = commitments.subscription_totals(subscription_rows)
+    fixed = commitments.fixed_totals(fixed_rows)
+    committed = (installments["monthly_cents"] + subscriptions["monthly_cents"]
+                 + fixed["monthly_cents"])
+    return {
+        "card_expenses_for_total": card_cents,
+        "installments": installments,
+        "subscriptions": subscriptions,
+        "fixed": fixed,
+        "committed_total": committed,
+        "monthly_total": card_cents + committed,
+    }
+
+
+def month_view(month: str | None = None, today: date | None = None) -> dict:
+    """Everything the snapshot needs about one month, in plain numbers.
+
+    Card totals mirror the Summary page: purchases are net of refunds, and the
+    open bill adds the installments due on that statement.
+    """
+    today = today or date.today()
+    month = month or commitments.this_month(today)
+    statement_month = statement_month_for(month, today)
+    banks = db.card_banks()
+
+    transactions: list = []
+    for bank in banks:
+        transactions.extend(
+            db.list_transactions(statement=statement_month, bank=bank))
+
+    installment_rows = db.list_installments()
+    subscription_rows = db.list_subscriptions()
+    fixed_rows = db.list_fixed_expenses(month)
+    parts = components(month, transactions, installment_rows,
+                       subscription_rows, fixed_rows)
+    rollups = commitments.by_bank(installment_rows, subscription_rows,
+                                  month=statement_month)
+
+    cards = []
+    for bank in banks:
+        rows = [tx for tx in transactions if tx["bank"] == bank]
+        purchases = sum(tx["amount_cents"] for tx in rows)
+        installments_cents = sum(
+            rollup.monthly_cents for rollup in rollups
+            if rollup.bank.casefold() == bank.casefold())
+        cards.append({
+            "bank": bank,
+            "period": statement.period_label(statement_month, bank=bank),
+            "purchases_cents": purchases,
+            "installments_cents": installments_cents,
+            "total_cents": purchases + installments_cents,
+            "count": sum(1 for tx in rows if tx["amount_cents"] > 0),
+        })
+
+    category_totals: dict[str, int] = {}
+    for tx in transactions:
+        if tx["is_subscription"]:
+            continue
+        category_totals[tx["category"]] = (
+            category_totals.get(tx["category"], 0) + tx["amount_cents"])
+    top_categories = sorted(
+        ({"category": name, "total_cents": value}
+         for name, value in category_totals.items()),
+        key=lambda row: row["total_cents"], reverse=True)[:3]
+
+    next_month = db.shift_month(month, 1)
+    next_installments = commitments.installment_totals(installment_rows,
+                                                       next_month)
+
+    last_import = db.latest_import_at()
+    days_stale = None
+    if last_import:
+        try:
+            imported_on = date.fromisoformat(last_import[:10])
+        except ValueError:
+            imported_on = None
+        if imported_on is not None:
+            days_stale = max(0, (today - imported_on).days)
+
+    return {
+        "month": month,
+        "today": today.isoformat(),
+        "statement_month": statement_month,
+        "cards": cards,
+        "components": parts,
+        "next_month_installments_cents": next_installments["monthly_cents"],
+        "next_month_installments_count": next_installments["due_count"],
+        "top_categories": top_categories,
+        "transaction_count": db.count_transactions(),
+        "last_import_at": last_import,
+        "days_stale": days_stale,
+    }

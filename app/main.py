@@ -23,6 +23,8 @@ from starlette.datastructures import UploadFile
 from . import categorize as categorize_mod
 from . import (budget, commitments, config, csv_io, db, dedupe, merchants, ocr,
                itau_parser, parsing, statement)
+from .reporting import components as _summary_components
+from .reporting import statement_month_for as _summary_statement_month
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -861,7 +863,28 @@ async def save_batch(request: Request, batch_id: str):
         notice += f" Blocked {skipped_duplicate} duplicate(s)."
     if skipped_incomplete:
         notice += f" Skipped {skipped_incomplete} incomplete row(s)."
+    _publish_after_import()
     return _redirect("/", notice=notice)
+
+
+def _publish_after_import() -> None:
+    """Refresh the Telegram snapshot after a save, without ever failing it.
+
+    Missing configuration is the normal case for a fresh checkout, so it is a
+    silent no-op. Any network problem is logged and the import still succeeds.
+    """
+    if not (config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID):
+        return
+    if not config.TELEGRAM_PUBLISH_AFTER_IMPORT:
+        return
+    try:
+        from . import telegram
+
+        result = telegram.publish()
+        if result.get("sent"):
+            print("Telegram: summary published.")
+    except Exception as exc:  # noqa: BLE001 - publishing is best effort
+        print(f"Telegram: summary not published ({exc}).")
 
 
 # --------------------------------------------------------------------------
@@ -1562,35 +1585,9 @@ def remove_fixed(item_id: int):
 # --------------------------------------------------------------------------
 # Summary
 # --------------------------------------------------------------------------
-
-
-def _summary_statement_month(month: str, today: date | None = None) -> str:
-    """Preserves Summary's selected-calendar-month to card-statement mapping."""
-    today = today or date.today()
-    current_month = commitments.this_month(today)
-    anchor = statement.current_statement(today, bank="Itaú")
-    return db.shift_month(anchor, db.months_between(current_month, month))
-
-
-def _summary_components(month: str, transactions, installment_rows,
-                        subscription_rows, fixed_rows) -> dict:
-    """The four totals shared by Summary and Overview."""
-    # Negative rows are refunds/estornos; net them off the card total.
-    card_cents = sum(tx["amount_cents"] for tx in transactions
-                     if not tx["is_subscription"])
-    installments = commitments.installment_totals(installment_rows, month)
-    subscriptions = commitments.subscription_totals(subscription_rows)
-    fixed = commitments.fixed_totals(fixed_rows)
-    committed = (installments["monthly_cents"] + subscriptions["monthly_cents"]
-                 + fixed["monthly_cents"])
-    return {
-        "card_expenses_for_total": card_cents,
-        "installments": installments,
-        "subscriptions": subscriptions,
-        "fixed": fixed,
-        "committed_total": committed,
-        "monthly_total": card_cents + committed,
-    }
+# Summary and Overview share `reporting.statement_month_for` and
+# `reporting.components`, imported above under their old private names.
+# --------------------------------------------------------------------------
 
 
 @app.get("/summary", response_class=HTMLResponse)

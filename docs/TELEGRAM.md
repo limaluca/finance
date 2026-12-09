@@ -15,25 +15,52 @@ It also runs automatically after an import is saved, unless disabled.
 
 ## Setup once
 
-1. **Create the bot.** In Telegram, message **@BotFather**, send `/newbot`, pick a
-   name and a username ending in `bot`. It replies with a token that looks like
-   `123456789:AA...`.
-2. **Start the chat.** Open your new bot and press **Start**. A bot cannot
-   message you first.
-3. **Find your chat id.** With the bot open, visit
-   `https://api.telegram.org/bot<TOKEN>/getUpdates` in a browser and read
-   `"chat":{"id":...}`. That number is your id.
-4. **Store both** in the gitignored `.env` at the repo root:
+The usual failure is pressing **Start inside BotFather's chat**. That messages
+BotFather, not your bot, so your bot receives nothing and `getUpdates` stays
+empty (`{"ok":true,"result":[]}`).
 
-   ```
-   TELEGRAM_BOT_TOKEN=123456789:AA...
-   TELEGRAM_CHAT_ID=987654321
-   ```
+### 1. Create the bot
 
-5. Restart the app so it picks the values up, then run
-   `finance publish --dry-run` and `finance publish`.
+1. In Telegram, open **@BotFather**.
+2. Send `/newbot`, pick a name, then a username ending in `bot`
+   (for example `lucas_finance_bot`).
+3. BotFather replies with a **token** (`123456789:AA...`) and your bot's
+   **username**. Keep both.
 
-If `getUpdates` returns an empty list, send the bot any message and reload.
+### 2. Open your bot — not BotFather
+
+1. Go to `https://t.me/<your bot username>`.
+2. Check the header shows **your bot's name**, not "BotFather".
+3. Press **Start**, then send any text, for example `oi`.
+
+If you don't see a Start button, the chat is already started; just send `oi`.
+
+### 3. Get your chat id
+
+```sh
+finance telegram-id
+```
+
+It prints the bot it found, any webhook blocking updates, and the chat id. If it
+says there are no messages, repeat step 2 — the message did not reach this bot.
+
+### 4. Save the values
+
+Create `.env` in the repo root (gitignored):
+
+```
+TELEGRAM_BOT_TOKEN=123456789:AA...
+TELEGRAM_CHAT_ID=987654321
+```
+
+Then `finance restart`.
+
+### 5. Send a test
+
+```sh
+finance publish --dry-run   # prints exactly what will be sent
+finance publish             # sends it
+```
 
 ## What gets sent
 
@@ -67,7 +94,9 @@ works.
 
 | Message | Fix |
 |---|---|
+| `{"ok":true,"result":[]}` from getUpdates | Start the chat on `https://t.me/<bot>`, not in BotFather; send `oi`, then run `finance telegram-id` |
 | `Telegram could not find that chat` | Press Start in the bot chat; recheck `TELEGRAM_CHAT_ID` |
 | `Telegram rejected the bot token` | Recheck `TELEGRAM_BOT_TOKEN`; regenerate with BotFather if leaked |
 | `could not reach Telegram` | No connection; the import still saved, retry later |
+| `TLS certificate problem` | macOS: run `/Applications/Python 3.*/Install Certificates.command` |
 | `the summary is N characters` | Should not happen; report it |

@@ -27,6 +27,9 @@ class TelegramError(RuntimeError):
 
 def _human_error(detail: str) -> str:
     lowered = (detail or "").lower()
+    if "certificate" in lowered or "ssl" in lowered:
+        return ("TLS certificate problem reaching Telegram. On macOS run "
+                "/Applications/Python 3.*/Install Certificates.command and retry.")
     if "chat not found" in lowered or "chat_id" in lowered:
         return ("Telegram could not find that chat. Press Start in the bot chat "
                 "and check TELEGRAM_CHAT_ID.")
@@ -52,7 +55,7 @@ def _post(token: str, method: str, payload: dict, timeout: float = 10.0) -> dict
             detail = exc.reason
         raise TelegramError(_human_error(str(detail))) from None
     except urllib.error.URLError as exc:
-        raise TelegramError(f"could not reach Telegram ({exc.reason})") from None
+        raise TelegramError(_human_error(str(exc.reason))) from None
     if not body.get("ok"):
         raise TelegramError(_human_error(str(body.get("description", ""))))
     return body.get("result", {})

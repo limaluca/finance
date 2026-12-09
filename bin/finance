@@ -13,6 +13,8 @@
 #   finance check      test the screenshot parsers and merchant name rules
 #   finance reparse    re-read stored imports after a parser change
 #   finance publish    send the monthly summary to Telegram
+#   finance telegram-id
+#                      check the bot setup and print your chat id
 #   finance autocommit start|stop|status|once
 #                      commit and push automatically after edits settle
 #   finance shell      open a Python shell with the app importable
@@ -460,6 +462,7 @@ print(f'wrote {len(rows)} transaction(s) to {target}')
     check)      ensure_venv; cd "$ROOT" && "$PYTHON" tools/check_parsers.py \
                     && "$PYTHON" tools/check_publish.py ;;
     publish)    shift; ensure_venv; cd "$ROOT" && "$PYTHON" tools/publish.py "$@" ;;
+    telegram-id) shift; ensure_venv; cd "$ROOT" && "$PYTHON" tools/telegram_id.py "$@" ;;
     reparse)    shift; ensure_venv
                 cd "$ROOT" && "$PYTHON" tools/reparse_imports.py "$@" ;;
     shell)      ensure_venv; cd "$ROOT" && "$PYTHON" ;;

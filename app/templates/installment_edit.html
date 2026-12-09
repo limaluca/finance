@@ -26,12 +26,9 @@
                 <input type="month" name="first_month" value="{{ plan.first_month }}" required></label>
             <label>Bank
                 <select name="bank">
-                    {% for b in banks %}
-                    <option value="{{ b }}" {% if b == item.bank %}selected{% endif %}>{{ b }}</option>
-                    {% endfor %}
+                    {% for b in banks %}<option value="{{ b }}" {% if b == item.bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
                 </select>
             </label>
-            <label>or a new bank <input type="text" name="bank_other" size="14"></label>
         </div>
         <p>
             <button type="submit">Save changes</button>

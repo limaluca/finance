@@ -1,6 +1,6 @@
 # Codebase Conventions
 
-Last reviewed: 2026-11-02
+Last reviewed: 2026-12-07
 
 ## Structure and architecture
 
@@ -18,6 +18,14 @@ Last reviewed: 2026-11-02
 - The browser flow for screenshot imports is routed through upload and review/save
   handlers in `app/main.py`, rendered by `app/templates/upload.html` and
   `app/templates/confirm.html`.
+- Pages use synchronous FastAPI handlers in `app/main.py`, call database/domain
+  functions, and render Jinja templates through `_render`. Navigation is the
+  shared menubar in `app/templates/base.html`; styles are in
+  `app/static/style.css`. There is no client framework or asset build step.
+- Summary, installments, fixed expenses, and subscriptions are implemented in
+  `app/main.py` and their corresponding templates. Installment math is in
+  `app/commitments.py`; statement-cycle mapping is in `app/statement.py`; the
+  spending limit is in `app/budget.py`.
 - Business rules should remain in focused modules (for example, duplicate matching
   in `app/dedupe.py`); SQL and database access belong in `app/db.py`; rendering
   belongs in Jinja templates and `app/static/style.css`.
@@ -26,13 +34,19 @@ Last reviewed: 2026-11-02
 
 - Persistence is SQLite. Tables and schema setup are declared in `app/db.py` and
   initialized at application startup; no separate migration framework was found.
-- Table and column names use `snake_case`. The main entities include `transactions`
-  and `imports`; transaction import provenance is represented by `import_id`.
+- Table and column names use `snake_case`. Main entities include `transactions`,
+  `imports`, `installments`, `subscriptions`, `fixed_expenses`,
+  `fixed_expense_payments`, `merchant_rules`, and `settings`. Transaction import
+  provenance is represented by `import_id`; marked subscription charges can link
+  to a subscription through `subscription_id`.
 - Monetary values are stored as integer cents. Dates use ISO calendar-date strings;
   import metadata stores an ISO timestamp.
 - Parsing modules turn OCR/text into application values. Route handlers validate
   form input and coordinate persistence. Jinja templates format values through
   helpers registered in `app/main.py`.
+- Itaú has two independent screenshot readers in `app/itau_parser.py`: the dated
+  purchase list and the card timeline. Timeline dates apply to following rows;
+  rows marked `Cancelada` are omitted before review/save. Keep both layouts enabled.
 - The app copies uploaded screenshots to its local data directory and serves an
   import image through an application route.
 
@@ -63,6 +77,34 @@ Last reviewed: 2026-11-02
 - Database-dependent behavior should be checked against a disposable database copy
   or isolated fixture, not by introducing unreviewed records into the personal DB.
 
+## Current page and data behavior
+
+- `/summary` is server-rendered by `app/main.py` and
+  `app/templates/summary.html`. It selects a calendar month, maps card purchases
+  through bank-specific statement rules, and combines card expenses with
+  calendar-month installments, listed subscriptions, and fixed expenses. Marked
+  subscription transactions are excluded from ordinary card expense totals.
+- `/overview` reuses the four-part Summary calculation and renders its compact
+  proof-of-concept view in `app/templates/overview.html`. Its optional income and
+  savings values are stored in `settings`, edited from Settings, and displayed in
+  integer-cent formatting.
+- `/installments` uses `commitments.plans` and
+  `commitments.installment_totals` for status, current installment, remaining
+  count, and remaining value. Plans are anchored by `first_month` and
+  `total_installments`.
+- `/fixed` loads expense definitions and per-month paid ticks through
+  `db.list_fixed_expenses(month)`. `/subscriptions` displays definitions and
+  can show card charges explicitly linked to a subscription.
+- `statement.cutoff_day` reads per-bank settings and has bank-specific defaults:
+  Inter 22 and Itaú 8. Cycle mapping differs by bank.
+- `db.connect()` runs schema setup/migration on an existing database before
+  yielding a connection. Any strictly read-only reporting path must account for
+  that instead of assuming each existing `db.*` reader is read-only at the SQLite
+  connection level.
+- `transactions` has no persisted date-source/confidence column. Imports retain
+  OCR and parsed JSON, but an edited transaction may no longer be safely
+  attributable to its original inferred date.
+
 ## Health signals
 
 - `app/main.py` is a large module containing route orchestration for several finance
@@ -70,6 +112,8 @@ Last reviewed: 2026-11-02
 - The repository relies on a hand-maintained executable check script rather than a
   standard test framework, so new rule cases must be added to that check and the
   documented regression plan.
+- Overview/settings checks live in `tools/check_overview.py` and run through
+  `bin/finance check` alongside parser checks, using a temporary database.
 - Duplicate matching, date inference, categorization, and merchant canonicalization
   are consequential import rules. Their behavior should have deterministic examples
   and user-facing explanations where the system flags uncertain matches.

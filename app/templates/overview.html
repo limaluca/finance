@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block window %}Overview{% endblock %}
+
+{% block content %}
+<h1>Overview <span class="muted">&mdash; {{ month_title(month) }}</span></h1>
+
+<div class="monthbar overview-monthbar">
+    <a href="/overview?month={{ prev_month }}">&laquo; {{ month_title(prev_month) }}</a>
+    <span class="current">{{ month_title(month) }}</span>
+    <a href="/overview?month={{ next_month }}">{{ month_title(next_month) }} &raquo;</a>
+    {% if month != current_month %}<a href="/overview"><b>back to this month</b></a>{% endif %}
+    <span class="spacer"></span>
+    <form method="get" action="/overview" class="form-row">
+        <label>Jump to <input type="month" name="month" value="{{ month }}"
+                             onchange="this.form.submit()"></label>
+        <noscript><button type="submit">Go</button></noscript>
+    </form>
+</div>
+
+<p class="hint">Card spending uses statement month <b>{{ statement_month }}</b> and each bank's statement cycle. The other amounts use the selected calendar month. {% for bank in card_banks %}{{ bank }} cutoff day {{ cutoff_days[bank] }} · {{ statement_periods[bank] }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+
+<section class="overview-section" id="month-total">
+    <h2>1. Month total</h2>
+    {% if has_month_data %}
+    <div class="cards overview-cards">
+        <div class="card"><span class="label">Card spending</span>
+            <span class="value">{% if regular_card_count %}{{ money(card_expenses_cents) }}{% else %}No regular purchases{% endif %}</span>
+            <span class="label">Summary excludes charges marked as subscriptions</span></div>
+        <div class="card"><span class="label">Installments</span>
+            <span class="value">{% if installments.due_count %}{{ money(installments.monthly_cents) }}{% else %}No installments due{% endif %}</span></div>
+        <div class="card"><span class="label">Subscriptions</span>
+            <span class="value">{% if subscriptions.count %}{{ money(subscriptions.monthly_cents) }}{% else %}No subscriptions listed{% endif %}</span></div>
+        <div class="card"><span class="label">Fixed expenses</span>
+            <span class="value">{% if fixed.count %}{{ money(fixed.monthly_cents) }}{% else %}No fixed expenses listed{% endif %}</span></div>
+    </div>
+    <p><b>Summary total for {{ month_title(month) }}: {{ money(monthly_total) }}</b></p>
+    {% if monthly_total > 0 %}
+    <div class="overview-stack" role="img" aria-label="Summary total split across card spending, installments, subscriptions, and fixed expenses">
+        {% if component_widths.card %}<span class="stack-card" style="width:{{ component_widths.card }}%"></span>{% endif %}
+        {% if component_widths.installments %}<span class="stack-installments" style="width:{{ component_widths.installments }}%"></span>{% endif %}
+        {% if component_widths.subscriptions %}<span class="stack-subscriptions" style="width:{{ component_widths.subscriptions }}%"></span>{% endif %}
+        {% if component_widths.fixed %}<span class="stack-fixed" style="width:{{ component_widths.fixed }}%"></span>{% endif %}
+    </div>
+    <ul class="overview-legend">
+        <li>Card spending {{ money(card_expenses_cents) }}</li>
+        <li>Installments {{ money(installments.monthly_cents) }}</li>
+        <li>Subscriptions {{ money(subscriptions.monthly_cents) }}</li>
+        <li>Fixed expenses {{ money(fixed.monthly_cents) }}</li>
+    </ul>
+    {% endif %}
+    {% else %}
+    <p class="muted">No records for this month. Summary has no amounts to add.</p>
+    {% endif %}
+    <p class="hint">Uses the same four-part calculation as Summary. Card statement month: {{ statement_month }}; commitments: calendar month {{ month }}. <a href="/summary?month={{ month }}">Open Summary</a></p>
+</section>
+
+<section class="overview-section" id="income-margin">
+    <h2>2. Income and margin</h2>
+    {% if income_cents is not none %}
+    <div class="cards overview-cards">
+        <div class="card"><span class="label">Monthly income (net)</span><span class="value">{{ money(income_cents) }}</span></div>
+        <div class="card"><span class="label">Income minus Summary total</span>
+            {% if has_month_data %}<span class="value {% if margin_cents < 0 %}overview-negative{% endif %}">{{ money(margin_cents) }}</span>
+            {% else %}<span class="value">No spending data to compare</span>{% endif %}</div>
+    </div>
+    {% if income_cents > 0 and has_month_data %}
+    <div class="overview-track" role="img" aria-label="Summary total is {{ (monthly_total * 100 / income_cents) | round | int }} percent of monthly income">
+        <span class="overview-income-bar {% if margin_cents < 0 %}over-income{% endif %}"
+              style="width:{{ [[monthly_total * 100 / income_cents, 100] | min, 0] | max }}%"></span>
+    </div>
+    {% endif %}
+    {% else %}
+    <p>Set your income in <a href="/settings">Settings</a> to see income and margin.</p>
+    {% endif %}
+    <p class="hint">Income applies to every month, as set in Settings.</p>
+</section>
+
+<section class="overview-section" id="installments">
+    <h2>3. Installments</h2>
+    {% if plans %}
+    <div class="cards overview-cards">
+        <div class="card"><span class="label">Billed in {{ month }}</span><span class="value">{% if installments.due_count %}{{ money(installments.monthly_cents) }}{% else %}No installments due{% endif %}</span></div>
+        <div class="card"><span class="label">Still to come</span>{% if installments.pending_installments %}<span class="value">{{ installments.pending_installments }} installment(s)</span><span class="label">{{ money(installments.pending_cents) }}</span>{% else %}<span class="value">No installments remain</span>{% endif %}</div>
+    </div>
+    {% if ending_soon %}<h3>Plans ending within three months</h3>
+    <ul>{% for plan in ending_soon %}<li>{{ plan.description }} ({{ plan.bank }}) &mdash; {{ plan.last_month }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">No plans ending within the next three months.</p>{% endif %}
+    {% if installment_history %}<h3>Installment outflow by bill month</h3>
+    <div class="overview-bars">
+        {% for row in installment_history %}
+        <div class="overview-bar-row"><span class="overview-bar-label">{{ row.month }}</span>
+            <span class="overview-track"><span style="width:{{ row.width }}%"></span></span>
+            <b>{{ money(row.total) }}</b>
+            {% if row.ending %}<span class="hint">Ends: {{ row.ending | join(', ') }}</span>{% endif %}
+        </div>
+        {% endfor %}
+    </div>{% endif %}
+    <p><a href="/installments?month={{ month }}">Open Installments</a></p>
+    {% else %}<p class="muted">No installment plans are listed.</p><p><a href="/installments?month={{ month }}">Open Installments</a></p>{% endif %}
+</section>
+
+<section class="overview-section" id="fixed-expenses">
+    <h2>4. Fixed expenses</h2>
+    {% if fixed_expenses %}
+    <ul class="overview-list">
+        {% for item in fixed_expenses %}
+        <li><span>{{ item.description }} <span class="state {% if item.paid %}paid{% else %}pending{% endif %}">{{ 'paid' if item.paid else 'pending' }}</span></span><b>{{ money(item.monthly_cents) }}</b></li>
+        {% endfor %}
+    </ul>
+    <p>Total {{ money(fixed.monthly_cents) }} · {{ money(fixed.pending_cents) }} pending</p>
+    {% else %}<p class="muted">No fixed expenses are listed for this month.</p>{% endif %}
+    <p><a href="/fixed?month={{ month }}">Open Fixed Expenses</a></p>
+</section>
+
+<section class="overview-section" id="subscriptions">
+    <h2>5. Subscriptions</h2>
+    {% if subscriptions.count %}
+    <p>{{ subscriptions.count }} listed · {{ money(subscriptions.monthly_cents) }}/month · {{ money(subscriptions.monthly_cents * 12) }}/year</p>
+    <div class="overview-bars">
+        {% for row in subscriptions_by_bank %}
+        <div class="overview-bar-row"><span class="overview-bar-label">{{ row.bank }} ({{ row.count }})</span>
+            <span class="overview-track"><span style="width:{{ (row.monthly_cents * 100 / subscriptions.monthly_cents) if subscriptions.monthly_cents else 0 }}%"></span></span>
+            <b>{{ money(row.monthly_cents) }}/mo · {{ money(row.annual_cents) }}/yr</b></div>
+        {% endfor %}
+    </div>
+    {% else %}<p class="muted">No subscriptions are listed.</p>{% endif %}
+    <p><a href="/subscriptions">Open Subscriptions</a></p>
+</section>
+
+<section class="overview-section" id="card-spending">
+    <h2>6. Card spending</h2>
+    <p class="hint">Statement month {{ statement_month }}. {% for bank in card_banks %}{{ bank }}: {{ statement_periods[bank] }}{% if current_statements[bank] == statement_month %} (in progress){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    {% if categories %}
+    <h3>By category</h3>
+    <div class="overview-bars">
+        {% for row in categories %}
+        <div class="overview-bar-row"><span class="overview-bar-label">{{ row.category }}</span>
+            <span class="overview-track"><span style="width:{{ row.width }}%"></span></span>
+            <b>{{ money(row.total) }}</b></div>
+        {% endfor %}
+    </div>
+    {% else %}<p class="muted">No card spending is recorded for this statement month.</p>{% endif %}
+    <h3>Recent statement months</h3>
+    <div class="overview-bars">
+        {% for row in spending_history %}
+        <div class="overview-bar-row"><span class="overview-bar-label">{{ row.month }}{% if current_statements.values() | select('equalto', row.month) | list %} · in progress{% endif %}</span>
+            <span class="overview-track"><span style="width:{{ row.width }}%"></span></span>
+            <b>{% if row.count %}{{ money(row.total) }}{% else %}No records{% endif %}</b></div>
+        {% endfor %}
+    </div>
+    <p><a href="/?statement={{ statement_month }}">Open Spending</a></p>
+</section>
+
+<section class="overview-section" id="savings">
+    <h2>7. Savings</h2>
+    {% if savings_cents is not none %}
+    <p class="overview-savings-value">{{ money(savings_cents) }}</p>
+    <p class="hint">Last edited: {{ savings_updated[:19].replace('T', ' ') }} UTC</p>
+    {% else %}<p>Add your savings in <a href="/settings">Settings</a>.</p>{% endif %}
+</section>
+
+<p class="hint">This overview displays recorded app data and is general information, not professional financial advice.</p>
+{% endblock %}
+
+{% block status %}{{ month }} · Overview{% endblock %}

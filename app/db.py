@@ -6,6 +6,8 @@ Dates are split into `occurred_on` (YYYY-MM-DD) and an optional
 """
 
 import sqlite3
+import json
+import re
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Iterator
@@ -26,7 +28,10 @@ CREATE TABLE IF NOT EXISTS imports (
     -- The OCR boxes with their coordinates. Kept because some parsers read
     -- column positions, so plain text is not enough to re-read an import
     -- faithfully after a parser change.
-    boxes_json    TEXT
+    boxes_json    TEXT,
+    statement_bank TEXT,
+    statement_month TEXT,
+    statement_total_cents INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_imports_batch ON imports(batch_id);
@@ -39,6 +44,9 @@ CREATE TABLE IF NOT EXISTS transactions (
     amount_cents  INTEGER NOT NULL,
     currency      TEXT NOT NULL,
     category      TEXT NOT NULL,
+    bank          TEXT NOT NULL DEFAULT 'Inter',
+    is_subscription INTEGER NOT NULL DEFAULT 0,
+    subscription_id INTEGER REFERENCES subscriptions(id) ON DELETE SET NULL,
     notes         TEXT,
     import_id     INTEGER REFERENCES imports(id) ON DELETE SET NULL,
     raw_line      TEXT,
@@ -146,8 +154,14 @@ def connect() -> Iterator[sqlite3.Connection]:
 # Columns added after the first release. Kept tiny on purpose: SQLite can add
 # nullable columns in place, which is all we have needed so far.
 _ADDED_COLUMNS = [
+    ("transactions", "bank", "TEXT NOT NULL DEFAULT 'Inter'"),
+    ("transactions", "is_subscription", "INTEGER NOT NULL DEFAULT 0"),
+    ("transactions", "subscription_id", "INTEGER REFERENCES subscriptions(id) ON DELETE SET NULL"),
     ("imports", "batch_id", "TEXT"),
     ("imports", "boxes_json", "TEXT"),
+    ("imports", "statement_bank", "TEXT"),
+    ("imports", "statement_month", "TEXT"),
+    ("imports", "statement_total_cents", "INTEGER"),
     ("installments", "total_installments", "INTEGER"),
     ("installments", "first_month", "TEXT"),
 ]
@@ -215,6 +229,8 @@ def _migrate(conn: sqlite3.Connection) -> None:
         if column not in existing:
             conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {column_type}")
 
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tx_bank ON transactions(bank)")
+
     # Imports predating batches get one of their own, so every import stays
     # reachable through the batch-based confirm page.
     conn.execute("UPDATE imports SET batch_id = 'single-' || id WHERE batch_id IS NULL")
@@ -238,16 +254,32 @@ def init_db() -> None:
 
 def create_import(filename: str, original_name: str, engine: str, raw_text: str,
                   parsed_json: str, batch_id: str | None = None,
-                  boxes_json: str | None = None) -> int:
+                  boxes_json: str | None = None,
+                  statement_bank: str | None = None,
+                  statement_month: str | None = None,
+                  statement_total_cents: int | None = None) -> int:
     with connect() as conn:
         cur = conn.execute(
             "INSERT INTO imports (filename, original_name, engine, raw_text,"
-            " parsed_json, status, created_at, batch_id, boxes_json)"
-            " VALUES (?,?,?,?,?,'pending',?,?,?)",
+            " parsed_json, status, created_at, batch_id, boxes_json,"
+            " statement_bank, statement_month, statement_total_cents)"
+            " VALUES (?,?,?,?,?,'pending',?,?,?,?,?,?)",
             (filename, original_name, engine, raw_text, parsed_json,
-             now_iso(), batch_id, boxes_json),
+             now_iso(), batch_id, boxes_json, statement_bank, statement_month,
+             statement_total_cents),
         )
         return int(cur.lastrowid)
+
+
+def latest_statement_total(bank: str, month: str) -> int | None:
+    """Latest confirmed statement amount captured from a saved screenshot batch."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT statement_total_cents FROM imports"
+            " WHERE statement_bank=? AND statement_month=?"
+            " AND statement_total_cents IS NOT NULL AND status='saved'"
+            " ORDER BY created_at DESC, id DESC LIMIT 1", (bank, month)).fetchone()
+    return int(row["statement_total_cents"]) if row else None
 
 
 def get_batch(batch_id: str) -> list[sqlite3.Row]:
@@ -302,11 +334,15 @@ def insert_transactions(rows: list[dict]) -> int:
     with connect() as conn:
         conn.executemany(
             "INSERT INTO transactions (occurred_on, occurred_time, merchant,"
-            " amount_cents, currency, category, notes, import_id, raw_line,"
+            " amount_cents, currency, category, bank, is_subscription, subscription_id, notes, import_id, raw_line,"
             " created_at) VALUES (:occurred_on, :occurred_time, :merchant,"
-            " :amount_cents, :currency, :category, :notes, :import_id,"
+            " :amount_cents, :currency, :category, :bank, :is_subscription, :subscription_id, :notes, :import_id,"
             " :raw_line, :created_at)",
-            [{**r, "created_at": created} for r in rows],
+            [{**r, "bank": r.get("bank") or "Inter",
+              "is_subscription": int(bool(r.get("is_subscription"))),
+              "subscription_id": r.get("subscription_id"),
+              "created_at": created}
+             for r in rows],
         )
     return len(rows)
 
@@ -320,27 +356,32 @@ SORT_COLUMNS = {
     "merchant": "merchant COLLATE NOCASE",
     "category": "category COLLATE NOCASE",
     "amount": "amount_cents",
+    "bank": "bank COLLATE NOCASE",
 }
 DEFAULT_SORT = "date"
 
 
 def list_transactions(statement: str | None = None, category: str | None = None,
                       search: str | None = None, sort: str | None = None,
-                      direction: str = "desc") -> list[sqlite3.Row]:
+                      direction: str = "desc",
+                      bank: str | None = None) -> list[sqlite3.Row]:
     sql = "SELECT * FROM transactions WHERE 1=1"
     params: list = []
     if statement:
         from . import statement as stmt
 
-        start, end = stmt.statement_period(statement)
-        sql += " AND occurred_on BETWEEN ? AND ?"
-        params.extend([start, end])
+        condition, values = stmt.sql_statement_filter(statement, bank)
+        sql += " AND " + condition
+        params.extend(values)
     if category:
         sql += " AND category = ?"
         params.append(category)
     if search:
         sql += " AND merchant LIKE ?"
         params.append(f"%{search}%")
+    if bank:
+        sql += " AND bank = ?"
+        params.append(bank)
 
     column = SORT_COLUMNS.get(sort or DEFAULT_SORT, SORT_COLUMNS[DEFAULT_SORT])
     order = "ASC" if direction == "asc" else "DESC"
@@ -358,7 +399,7 @@ def get_transaction(tx_id: int) -> sqlite3.Row | None:
 
 def update_transaction(tx_id: int, **fields) -> None:
     allowed = {"occurred_on", "occurred_time", "merchant", "amount_cents",
-               "category", "notes", "currency"}
+               "category", "notes", "currency", "bank", "is_subscription", "subscription_id"}
     sets = {k: v for k, v in fields.items() if k in allowed}
     if not sets:
         return
@@ -374,7 +415,8 @@ def delete_transaction(tx_id: int) -> None:
 
 
 def bulk_update(tx_ids: list[int], category: str | None = None,
-                occurred_on: str | None = None) -> int:
+                occurred_on: str | None = None,
+                bank: str | None = None) -> int:
     """Applies a category and/or a date to several transactions at once.
 
     Returns the number of rows changed. Either field may be left out, so the
@@ -382,7 +424,8 @@ def bulk_update(tx_ids: list[int], category: str | None = None,
     """
     ids = [int(i) for i in tx_ids]
     sets = {k: v for k, v in (("category", category),
-                              ("occurred_on", occurred_on)) if v}
+                              ("occurred_on", occurred_on),
+                              ("bank", bank)) if v}
     if not ids or not sets:
         return 0
     assignments = ", ".join(f"{column} = ?" for column in sets)
@@ -468,16 +511,20 @@ def spending_between(start: str, end: str, created_after: str | None = None) -> 
     return int(row["total"])
 
 
-def totals_by_category(statement: str | None = None) -> list[sqlite3.Row]:
+def totals_by_category(statement: str | None = None,
+                       bank: str | None = None) -> list[sqlite3.Row]:
     sql = ("SELECT category, COUNT(*) AS n, SUM(amount_cents) AS total"
            " FROM transactions WHERE 1=1")
     params: list = []
     if statement:
         from . import statement as stmt
 
-        start, end = stmt.statement_period(statement)
-        sql += " AND occurred_on BETWEEN ? AND ?"
-        params.extend([start, end])
+        condition, values = stmt.sql_statement_filter(statement, bank)
+        sql += " AND " + condition
+        params.extend(values)
+    if bank:
+        sql += " AND bank = ?"
+        params.append(bank)
     sql += " GROUP BY category ORDER BY total DESC"
     with connect() as conn:
         return conn.execute(sql, params).fetchall()
@@ -490,9 +537,9 @@ def top_merchants(statement: str | None = None, limit: int = 5) -> list[sqlite3.
     if statement:
         from . import statement as stmt
 
-        start, end = stmt.statement_period(statement)
-        sql += " AND occurred_on BETWEEN ? AND ?"
-        params.extend([start, end])
+        condition, values = stmt.sql_statement_filter(statement)
+        sql += " AND " + condition
+        params.extend(values)
     sql += " GROUP BY merchant COLLATE NOCASE ORDER BY total DESC LIMIT ?"
     params.append(limit)
     with connect() as conn:
@@ -600,6 +647,32 @@ def delete_subscription(item_id: int) -> None:
         conn.execute("DELETE FROM subscriptions WHERE id = ?", (item_id,))
 
 
+def linked_subscription_charges(subscription_id: int) -> list[sqlite3.Row]:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT id, occurred_on, merchant, amount_cents, currency, bank"
+            " FROM transactions WHERE subscription_id = ?"
+            " ORDER BY occurred_on DESC, id DESC", (subscription_id,)
+        ).fetchall()
+
+
+def unlinked_subscription_charges() -> list[sqlite3.Row]:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT id, occurred_on, merchant, amount_cents, currency, bank"
+            " FROM transactions WHERE is_subscription=1 AND subscription_id IS NULL"
+            " ORDER BY occurred_on DESC, id DESC"
+        ).fetchall()
+
+
+def link_subscription_charge(transaction_id: int, subscription_id: int) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE transactions SET subscription_id=?"
+            " WHERE id=? AND is_subscription=1",
+            (subscription_id, transaction_id))
+
+
 def subscription_banks() -> list[str]:
     with connect() as conn:
         rows = conn.execute(
@@ -608,9 +681,76 @@ def subscription_banks() -> list[str]:
     return [r["bank"] for r in rows]
 
 
+def match_subscription(merchant: str, bank: str,
+                       amount_cents: int | None = None) -> sqlite3.Row | None:
+    """Match a bank charge to a known subscription by name and recurring value."""
+    from .merchants import normalize
+
+    merchant_key = normalize(merchant)
+    if len(merchant_key) < 4:
+        return None
+    with connect() as conn:
+        candidates = conn.execute(
+            "SELECT * FROM subscriptions WHERE bank=? AND active=1",
+            (bank,)).fetchall()
+    matches = []
+    for item in candidates:
+        name_key = normalize(item["description"])
+        if len(name_key) < 4:
+            continue
+        if name_key in {"ifood", "uber", "amazon", "apple", "google"}:
+            continue
+        name_matches = (merchant_key == name_key
+                        or merchant_key.startswith(name_key + " ")
+                        or name_key in merchant_key)
+        if not name_matches:
+            continue
+        # Merchant + bank identify a known subscription. Its invoice amount can
+        # change; requiring a price match would misclassify genuine renewals.
+        difference = 0
+        matches.append((difference, -len(name_key), item))
+    return min(matches, key=lambda entry: (entry[0], entry[1]))[2] if matches else None
+
+
+def remember_subscription_charge(merchant: str, amount_cents: int,
+                                 bank: str, currency: str = "BRL") -> int | None:
+    """Return an existing subscription match; never create one implicitly."""
+    existing = match_subscription(merchant, bank, amount_cents)
+    return int(existing["id"]) if existing else None
+
+
 def all_banks() -> list[str]:
-    return sorted(set(installment_banks()) | set(subscription_banks()),
-                  key=str.lower)
+    """Configured banks plus names retained on historical expense/plan records."""
+    with connect() as conn:
+        expense_rows = conn.execute(
+            "SELECT DISTINCT bank FROM transactions WHERE bank != ''"
+            " ORDER BY bank COLLATE NOCASE").fetchall()
+    used = {row["bank"] for row in expense_rows}
+    used.update(card_banks())
+    used.update(installment_banks())
+    used.update(subscription_banks())
+    raw_archived = get_setting(ARCHIVED_BANKS_SETTING)
+    try:
+        archived = json.loads(raw_archived) if raw_archived else []
+    except (TypeError, json.JSONDecodeError):
+        archived = []
+    if isinstance(archived, list):
+        used.update(name.strip() for name in archived
+                    if isinstance(name, str) and name.strip())
+    return sorted(used, key=str.casefold)
+
+
+def active_banks() -> list[str]:
+    """Banks in use or configured, except those explicitly archived."""
+    names = all_banks()
+    raw = get_setting(ARCHIVED_BANKS_SETTING)
+    try:
+        archived = json.loads(raw) if raw else []
+    except (TypeError, json.JSONDecodeError):
+        archived = []
+    archived_keys = ({name.casefold() for name in archived if isinstance(name, str)}
+                     if isinstance(archived, list) else set())
+    return [name for name in names if name.casefold() not in archived_keys]
 
 
 # --- fixed monthly expenses ------------------------------------------------
@@ -706,6 +846,30 @@ def remember_merchant(pattern: str, category: str) -> None:
         )
 
 
+def save_merchant_rule(pattern: str, category: str,
+                       previous_pattern: str | None = None) -> tuple[bool, str]:
+    from .categorize import normalize
+
+    pattern = normalize(pattern)
+    previous = normalize(previous_pattern) if previous_pattern else ""
+    if len(pattern) < 3:
+        return False, "Enter at least three letters for the merchant match."
+    if not category:
+        return False, "Choose a category."
+    with connect() as conn:
+        existing = conn.execute("SELECT hits FROM merchant_rules WHERE pattern=?",
+                                (previous or pattern,)).fetchone()
+        hits = existing["hits"] if existing else 0
+        if previous and previous != pattern:
+            conn.execute("DELETE FROM merchant_rules WHERE pattern=?", (previous,))
+        conn.execute(
+            "INSERT INTO merchant_rules (pattern, category, hits, updated_at)"
+            " VALUES (?,?,?,?) ON CONFLICT(pattern) DO UPDATE SET"
+            " category=excluded.category, updated_at=excluded.updated_at",
+            (pattern, category, hits, now_iso()))
+    return True, f"Saved category rule for {pattern}."
+
+
 def list_merchant_rules() -> list[sqlite3.Row]:
     with connect() as conn:
         return conn.execute(
@@ -727,6 +891,13 @@ def get_setting(key: str) -> str | None:
     return row["value"] if row else None
 
 
+def get_setting_record(key: str) -> sqlite3.Row | None:
+    """Returns a setting and its update timestamp for read-only display."""
+    with connect() as conn:
+        return conn.execute("SELECT key, value, updated_at FROM settings WHERE key = ?",
+                            (key,)).fetchone()
+
+
 def set_setting(key: str, value: str) -> None:
     with connect() as conn:
         conn.execute(
@@ -742,3 +913,184 @@ def delete_settings(*keys: str) -> None:
     placeholders = ",".join("?" for _ in keys)
     with connect() as conn:
         conn.execute(f"DELETE FROM settings WHERE key IN ({placeholders})", keys)
+
+
+CARD_BANKS_SETTING = "card_banks"
+ARCHIVED_BANKS_SETTING = "archived_banks"
+
+
+def card_banks() -> list[str]:
+    """Configured card banks used by spending, imports, and statement rules."""
+    raw = get_setting(CARD_BANKS_SETTING)
+    try:
+        configured = json.loads(raw) if raw else list(config.CARD_BANKS)
+    except (TypeError, json.JSONDecodeError):
+        configured = list(config.CARD_BANKS)
+    if not isinstance(configured, list):
+        configured = list(config.CARD_BANKS)
+    result = []
+    seen = set()
+    for value in configured:
+        if isinstance(value, str):
+            name = value.strip()
+            key = name.casefold()
+            if name and key not in seen:
+                result.append(name)
+                seen.add(key)
+    return result
+
+
+def add_card_bank(name: str) -> tuple[bool, str]:
+    """Add a card bank to the shared app catalog; return success and message."""
+    name = re.sub(r"\s+", " ", (name or "")).strip()
+    if len(name) < 2 or len(name) > 32:
+        return False, "Bank names must be between 2 and 32 characters."
+    if not re.fullmatch(r"[\w .&'-]+", name, flags=re.UNICODE):
+        return False, "Use letters, numbers, spaces, periods, apostrophes, or hyphens."
+    banks = card_banks()
+    if any(existing.casefold() == name.casefold() for existing in banks):
+        return False, f"{name} is already in the bank list."
+    banks.append(name)
+    with connect() as conn:
+        _write_setting(conn, CARD_BANKS_SETTING,
+                       json.dumps(banks, ensure_ascii=False))
+        row = conn.execute("SELECT value FROM settings WHERE key=?",
+                           (ARCHIVED_BANKS_SETTING,)).fetchone()
+        try:
+            archived = json.loads(row["value"]) if row else []
+        except (TypeError, json.JSONDecodeError):
+            archived = []
+        if isinstance(archived, list):
+            archived = [entry for entry in archived
+                        if not (isinstance(entry, str)
+                                and entry.casefold() == name.casefold())]
+            _write_setting(conn, ARCHIVED_BANKS_SETTING,
+                           json.dumps(archived, ensure_ascii=False))
+    return True, f"Added {name} to the card bank list."
+
+
+def bank_dependencies(name: str) -> dict:
+    """Return counts of records linked to a card bank, without loading details."""
+    with connect() as conn:
+        counts = {}
+        for key, table in (("transaction_count", "transactions"),
+                           ("installment_count", "installments"),
+                           ("subscription_count", "subscriptions")):
+            row = conn.execute(f"SELECT COUNT(*) AS n FROM {table} WHERE bank = ?",
+                               (name,)).fetchone()
+            counts[key] = row["n"]
+    return counts
+
+
+def _write_setting(conn: sqlite3.Connection, key: str, value: str) -> None:
+    conn.execute(
+        "INSERT INTO settings (key, value, updated_at) VALUES (?,?,?)"
+        " ON CONFLICT(key) DO UPDATE SET value=excluded.value,"
+        " updated_at=excluded.updated_at",
+        (key, value, now_iso()))
+
+
+def _rewrite_pending_bank(conn: sqlite3.Connection, old: str, new: str | None) -> None:
+    rows = conn.execute("SELECT id, parsed_json FROM imports WHERE parsed_json IS NOT NULL")
+    for row in rows:
+        try:
+            parsed = json.loads(row["parsed_json"] or "[]")
+        except (TypeError, json.JSONDecodeError):
+            continue
+        changed = False
+        for item in parsed:
+            if isinstance(item, dict) and item.get("bank") == old:
+                if new is None:
+                    item["bank"] = "Inter"
+                else:
+                    item["bank"] = new
+                changed = True
+        if changed:
+            conn.execute("UPDATE imports SET parsed_json=? WHERE id=?",
+                         (json.dumps(parsed, ensure_ascii=False), row["id"]))
+
+
+def rename_card_bank(old: str, new: str) -> tuple[bool, str]:
+    used_banks = all_banks()
+    banks = card_banks()
+    active = active_banks()
+    if old not in used_banks:
+        return False, "That bank is not in Settings."
+    new = re.sub(r"\s+", " ", (new or "")).strip()
+    if len(new) < 2 or len(new) > 32 or not re.fullmatch(r"[\w .&'-]+", new):
+        return False, "Use a bank name between 2 and 32 characters."
+    if any(bank.casefold() == new.casefold() and bank != old for bank in used_banks):
+        return False, f"{new} is already in the bank list."
+    if new == old:
+        return True, f"{old} is unchanged."
+
+    from . import statement as statement_mod
+    old_cutoff_key = statement_mod._cutoff_key(old)
+    new_cutoff_key = statement_mod._cutoff_key(new)
+    was_active = old in active
+    was_card_bank = old in banks
+    if was_card_bank:
+        banks[banks.index(old)] = new
+    with connect() as conn:
+        for table in ("transactions", "installments", "subscriptions"):
+            conn.execute(f"UPDATE {table} SET bank=? WHERE bank=?", (new, old))
+        _rewrite_pending_bank(conn, old, new)
+        old_cutoff = conn.execute("SELECT value FROM settings WHERE key=?",
+                                  (old_cutoff_key,)).fetchone()
+        if old_cutoff:
+            _write_setting(conn, new_cutoff_key, old_cutoff["value"])
+        conn.execute("DELETE FROM settings WHERE key=?", (old_cutoff_key,))
+        row = conn.execute("SELECT value FROM settings WHERE key=?",
+                           (ARCHIVED_BANKS_SETTING,)).fetchone()
+        try:
+            archived = json.loads(row["value"]) if row else []
+        except (TypeError, json.JSONDecodeError):
+            archived = []
+        if isinstance(archived, list):
+            archived = [new if isinstance(entry, str)
+                        and entry.casefold() == old.casefold() else entry
+                        for entry in archived]
+            _write_setting(conn, ARCHIVED_BANKS_SETTING,
+                           json.dumps(archived, ensure_ascii=False))
+        if was_card_bank:
+            _write_setting(conn, CARD_BANKS_SETTING,
+                           json.dumps(banks, ensure_ascii=False))
+    state = "active bank" if was_active else "archived bank"
+    return True, f"Renamed {old} to {new}; updated its linked records and kept it as an {state}."
+
+
+def delete_card_bank(name: str, transfer_to: str | None = None) -> tuple[bool, str]:
+    banks = card_banks()
+    used_banks = all_banks()
+    active = active_banks()
+    if name not in used_banks:
+        return False, "That bank is not in Settings."
+    if name not in active:
+        return False, f"{name} is already archived; its history is still available."
+    if name in banks and len(banks) <= 1:
+        return False, "At least one card bank must remain configured."
+    deps = bank_dependencies(name)
+    linked = (deps["transaction_count"] + deps["installment_count"]
+              + deps["subscription_count"])
+    # Deactivation only removes the bank from the active selector list. Keep
+    # historical rows, their bank attribution, pending import data, and cutoff.
+    with connect() as conn:
+        if name in banks:
+            banks.remove(name)
+            _write_setting(conn, CARD_BANKS_SETTING,
+                           json.dumps(banks, ensure_ascii=False))
+        row = conn.execute("SELECT value FROM settings WHERE key=?",
+                           (ARCHIVED_BANKS_SETTING,)).fetchone()
+        try:
+            archived = json.loads(row["value"]) if row else []
+        except (TypeError, json.JSONDecodeError):
+            archived = []
+        if not isinstance(archived, list):
+            archived = []
+        if not any(isinstance(entry, str)
+                   and entry.casefold() == name.casefold() for entry in archived):
+            archived.append(name)
+        _write_setting(conn, ARCHIVED_BANKS_SETTING,
+                       json.dumps(archived, ensure_ascii=False))
+    return True, (f"Archived {name}. Kept all {linked} linked record(s) and their "
+                  "original bank attribution for history.")

@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Recurring Other Purchases{% endblock %}
+{% block window %}Categorize Recurring Purchases{% endblock %}
+
+{% block content %}
+<h1>Recurring “Other” purchases</h1>
+<p>These vendors have at least two purchases categorized as Other on the {{ month_label }} building bill. Choose an existing category or enter a new one for each vendor. Select several vendors and apply them together; their future matching purchases will use the selected categories.</p>
+<div id="batch-message" class="notice" hidden role="status"></div>
+
+{% if candidates %}
+<form method="post" action="/recurring-categories/apply" id="category-batch">
+    <input type="hidden" name="month" value="{{ month }}">
+    <table class="grid">
+        <thead><tr><th>Vendor</th><th>Purchases</th><th class="num">Combined amount</th><th>Category</th></tr></thead>
+        <tbody>
+        {% for item in candidates %}
+        {% set i = loop.index0 %}
+        <tr data-pattern="{{ item.pattern }}">
+            <td><b>{{ item.merchant }}</b>
+                {% for tx in item.rows %}
+                <div class="hint">{{ tx.occurred_on }} · {{ tx.merchant }} · {{ money(tx.amount_cents, tx.currency) }}</div>
+                {% endfor %}
+            </td>
+            <td>{{ item.count }}</td>
+            <td class="num">{{ money(item.total) }}</td>
+            <td>
+                <input type="hidden" name="pattern_{{ i }}" value="{{ item.pattern }}">
+                <div class="form-row">
+                    <select name="category_{{ i }}" aria-label="Category for {{ item.merchant }}">
+                        <option value="">Choose existing</option>
+                        {% for category in all_categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+                    </select>
+                    <input type="text" name="new_category_{{ i }}" placeholder="Or add new category" aria-label="New category for {{ item.merchant }}">
+                </div>
+            </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <p><button type="submit" id="apply-categories">Apply selected categories</button></p>
+</form>
+{% else %}
+<p id="empty-candidates" class="muted">No vendors currently meet the rule for this building bill.</p>
+{% endif %}
+
+<p><a href="/?statement={{ month }}">Back to spending</a></p>
+
+<script>
+(function () {
+    var form = document.getElementById('category-batch');
+    if (!form) return;
+    var message = document.getElementById('batch-message');
+    form.addEventListener('input', function (event) {
+        if (event.target.matches('input[name^="new_category_"]') && event.target.value) {
+            var select = event.target.closest('td').querySelector('select');
+            select.value = '';
+        }
+    });
+    form.addEventListener('change', function (event) {
+        if (event.target.matches('select[name^="category_"]') && event.target.value) {
+            event.target.closest('td').querySelector('input[name^="new_category_"]').value = '';
+        }
+    });
+    form.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        var button = document.getElementById('apply-categories');
+        button.disabled = true;
+        message.hidden = true;
+        try {
+            var response = await fetch(form.action, {
+                method: 'POST', body: new FormData(form),
+                headers: { 'Accept': 'application/json' }
+            });
+            var result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Could not apply categories.');
+            result.applied.forEach(function (item) {
+                Array.from(form.querySelectorAll('tr[data-pattern]')).forEach(function (row) {
+                    if (row.dataset.pattern === item.pattern) row.remove();
+                });
+            });
+            var count = result.applied.length;
+            message.className = 'notice';
+            message.textContent = 'Applied categories to ' + count + ' vendor(s) and ' +
+                result.applied.reduce(function (n, item) { return n + item.count; }, 0) +
+                ' purchase(s). Future matching purchases will use these categories.';
+            message.hidden = false;
+            if (!form.querySelector('tr[data-pattern]')) {
+                form.remove();
+                var empty = document.createElement('p');
+                empty.className = 'muted';
+                empty.textContent = 'All selected vendors have been categorized. No vendors remain to classify.';
+                document.getElementById('batch-message').after(empty);
+            }
+        } catch (error) {
+            message.className = 'alert';
+            message.textContent = error.message;
+            message.hidden = false;
+        } finally {
+            if (document.body.contains(button)) button.disabled = false;
+        }
+    });
+}());
+</script>
+{% endblock %}
+
+{% block status %}{{ candidates|length }} vendor(s) to classify{% endblock %}

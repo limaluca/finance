@@ -12,7 +12,7 @@ Deleting an import also deletes the transactions that came from it.</p>
     <thead>
         <tr>
             <th>#</th><th>When</th><th>File</th><th>Engine</th>
-            <th>Status</th><th class="num">Saved rows</th><th></th>
+            <th>Status</th><th class="num">Saved rows</th><th>Building bill</th><th></th>
         </tr>
     </thead>
     <tbody>
@@ -24,6 +24,7 @@ Deleting an import also deletes the transactions that came from it.</p>
             <td>{{ imp.engine }}</td>
             <td>{{ imp.status }}</td>
             <td class="num">{{ imp.tx_count }}</td>
+            <td>{% if imp.statement_total_cents is not none %}{{ imp.statement_bank }} · {{ month_title(imp.statement_month) }} · {{ money(imp.statement_total_cents) }}{% endif %}</td>
             <td class="num">
                 <a href="/review/{{ imp.id }}">re-review</a>
                 <a href="/imports/{{ imp.id }}/image" target="_blank">image</a>

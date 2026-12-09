@@ -26,24 +26,12 @@
     <a href="/?statement={{ previous_statement }}">&laquo; {{ previous_statement }}</a>
     <span class="current">{{ displayed_statement }}</span>
     <a href="/?statement={{ following_statement }}">{{ following_statement }} &raquo;</a>
-    {% if not is_building_statement %}
-    <a href="/?statement={{ building_statement }}"><b>back to current statement</b></a>
+    {% if displayed_statement != building_statement %}
+    <a href="/?statement={{ building_statement }}"><b>back to building bill</b></a>
     {% endif %}
 </div>
 
-<details class="fieldset-toggle">
-    <summary>Statement cycle</summary>
-    <p class="hint">
-        Purchases dated on or before day <b>{{ statement_cutoff }}</b> land on the
-        <b>next</b> month's bill. Purchases dated later land on the bill after that.
-    </p>
-    <form method="post" action="/statement-cutoff" class="form-row">
-        <label>Cutoff day of month
-            <input type="number" name="cutoff" min="1" max="31"
-                   value="{{ statement_cutoff }}" required></label>
-        <button type="submit">Save</button>
-    </form>
-</details>
+<p class="hint">Manage banks and statement cutoffs in <a href="/settings"><b>Settings</b></a>.</p>
 
 <details class="fieldset-toggle">
     <summary>Spending limit</summary>
@@ -131,6 +119,12 @@
                 {% endfor %}
             </select>
         </label>
+        <label>Bank
+            <select name="bank">
+                <option value="">All banks</option>
+                {% for b in bank_filters %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}{% if b not in active_banks %} (archived){% endif %}</option>{% endfor %}
+            </select>
+        </label>
         <label>Merchant <input type="text" name="q" value="{{ search }}" size="18"></label>
         <input type="hidden" name="sort" value="{{ sort }}">
         <input type="hidden" name="dir" value="{{ direction }}">
@@ -161,6 +155,11 @@
     </tbody>
 </table>
 {% endif %}
+{% if recurring_other_count %}
+<p><a class="action-button" href="/recurring-categories?month={{ building_statement }}">
+    Categorize recurring “Other” purchases ({{ recurring_other_count }} vendor(s))
+</a></p>
+{% endif %}
 
 <h2>Transactions</h2>
 {% if transactions %}
@@ -180,6 +179,11 @@
             {% for c in all_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
         </select>
         &nbsp;<label>date <input type="date" name="bulk_date"></label>
+        &nbsp;bank
+        <select name="bulk_bank">
+            <option value="">-- leave as is --</option>
+            {% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+        </select>
         <button type="submit"><b>Apply to selected</b></button>
     </span>
     <span class="hint">Click a column heading to sort. Click it again to reverse.</span>
@@ -200,7 +204,6 @@
                 title="Tick every row"></th>
             {{ header('date', 'Date') }}
             {{ header('weekday', 'Day') }}
-            <th>Statement</th>
             {{ header('merchant', 'Merchant') }}
             {{ header('category', 'Category') }}
             {{ header('amount', 'Amount', 'num') }}
@@ -216,8 +219,7 @@
             </td>
             <td>{{ tx.occurred_on }}</td>
             <td title="{{ weekday_long(tx.occurred_on) }}">{{ weekday(tx.occurred_on) }}</td>
-            <td><a href="/?statement={{ bill_month(tx.occurred_on) }}">{{ bill_month(tx.occurred_on) }}</a></td>
-            <td>{{ tx.merchant }}</td>
+            <td>{{ tx.merchant }}{% if tx.is_subscription %} <span class="badge">subscription</span>{% endif %}</td>
             <td>{{ tx.category }}</td>
             <td class="num {{ 'credit' if tx.amount_cents < 0 else 'debit' }}">{{ money(tx.amount_cents, tx.currency) }}</td>
             <td class="num">
@@ -236,7 +238,6 @@
         <a href="{{ all_url }}">show all {{ total_count }}</a></span>
 </div>
 {% endif %}
-
 <script>
 function picks() { return document.querySelectorAll('#bulkform input[name="tx_ids"]'); }
 
@@ -265,11 +266,13 @@ function confirmBulk() {
     var n = document.querySelectorAll('#bulkform input[name="tx_ids"]:checked').length;
     var category = document.querySelector('#bulkform select[name="bulk_category"]').value;
     var day = document.querySelector('#bulkform input[name="bulk_date"]').value;
+    var bank = document.querySelector('#bulkform select[name="bulk_bank"]').value;
     if (!n) { alert('Tick the rows you want to change first.'); return false; }
-    if (!category && !day) { alert('Pick a category, a date, or both.'); return false; }
+    if (!category && !day && !bank) { alert('Pick a category, a date, a bank, or a combination.'); return false; }
     var changes = [];
     if (category) { changes.push('category "' + category + '"'); }
     if (day) { changes.push('date ' + day); }
+    if (bank) { changes.push('bank ' + bank); }
     return confirm('Change ' + n + ' transaction(s) to ' + changes.join(' and ') + '?');
 }
 </script>
@@ -285,6 +288,7 @@ or add a row by hand below.</p>
         <form method="post" action="/transactions/new" class="form-row">
             <label>Date <input type="date" name="date" value="{{ today }}" required></label>
             <label>Time <input type="time" name="time"></label>
+            <label>Bank <select name="bank">{% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}</select></label>
             <label>Merchant <input type="text" name="merchant" size="24" required></label>
             <label>Amount <input type="text" name="amount" size="10" placeholder="24,90" required></label>
             <label>Category

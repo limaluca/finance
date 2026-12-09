@@ -395,6 +395,7 @@ class ParsedTransaction:
     occurred_time: str | None = None
     currency: str = ""
     category: str = ""
+    bank: str = "Inter"
     raw_line: str = ""
     confidence: float = 0.0
     # "line" | "header" | "notification" | "guess" | "fallback"
@@ -405,7 +406,7 @@ class ParsedTransaction:
     duplicate_transaction_id: int | None = None
     source_image: str = ""
     # Which parser produced this row: "wallet" | "notification" | "statement" |
-    # "generic". Shown on the confirm page so a bad reading is easy to place.
+    # "itau" | "generic". Shown on the confirm page so a bad reading is easy to place.
     source_format: str = ""
 
     def to_dict(self) -> dict:
@@ -488,7 +489,8 @@ def extract_transactions(boxes: list[TextBox], today: date | None = None,
 
 def parse_screenshot(boxes: list[TextBox], reference_date: date | None = None,
                      today: date | None = None,
-                     default_currency: str | None = None) -> list[ParsedTransaction]:
+                     default_currency: str | None = None,
+                     enabled_templates: set[str] | None = None) -> list[ParsedTransaction]:
     """Parses a screenshot and categorises the result.
 
     Four shapes of screenshot are supported. The iPhone Wallet card list goes
@@ -501,7 +503,7 @@ def parse_screenshot(boxes: list[TextBox], reference_date: date | None = None,
     `reference_date` is the day the screenshot was taken, which the Wallet and
     notification parsers need to turn "Sun" or "4 hours ago" into a real date.
     """
-    from . import notification_parser, statement_parser, wallet_parser
+    from . import itau_parser, notification_parser, statement_parser, wallet_parser
     from .categorize import categorize
     from .merchants import canonical
 
@@ -511,22 +513,35 @@ def parse_screenshot(boxes: list[TextBox], reference_date: date | None = None,
     transactions: list[ParsedTransaction] = []
     source = ""
 
-    if wallet_parser.looks_like_wallet(lines, reference):
+    enabled = ({"itau", "inter", "wallet"} if enabled_templates is None
+               else enabled_templates)
+
+    if "itau" in enabled and itau_parser.looks_like_timeline(lines):
+        transactions = itau_parser.parse_timeline(
+            lines, reference_date=reference, default_currency=default_currency)
+        source = "itau-timeline" if transactions else ""
+
+    if not transactions and "itau" in enabled and itau_parser.looks_like_itau(lines):
+        transactions = itau_parser.parse(
+            lines, reference_date=reference, default_currency=default_currency)
+        source = "itau" if transactions else ""
+
+    if not transactions and "wallet" in enabled and wallet_parser.looks_like_wallet(lines, reference):
         transactions = wallet_parser.parse(
             lines, reference_date=reference, default_currency=default_currency)
         source = "wallet"
 
-    if not transactions:
+    if not transactions and "inter" in enabled:
         transactions = notification_parser.parse(
             lines, reference_date=reference, default_currency=default_currency)
         source = "notification" if transactions else ""
 
-    if not transactions and statement_parser.looks_like_statement(lines):
+    if not transactions and "inter" in enabled and statement_parser.looks_like_statement(lines):
         transactions = statement_parser.parse(
             lines, today=reference or today, default_currency=default_currency)
         source = "statement" if transactions else ""
 
-    if not transactions:
+    if not transactions and "inter" in enabled:
         transactions = extract_transactions(
             boxes, today=today, default_currency=default_currency)
         source = "generic" if transactions else ""

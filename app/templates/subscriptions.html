@@ -78,7 +78,11 @@
     <tbody>
     {% for s in subscriptions %}
         <tr>
-            <td>{{ s.description }}</td>
+            <td>{{ s.description }}
+                {% for charge in linked_charges[s.id] %}
+                <div class="hint">Linked charge: {{ charge.occurred_on }} · {{ charge.merchant }} · {{ money(charge.amount_cents, charge.currency) }}</div>
+                {% endfor %}
+            </td>
             <td class="num">{{ money(s.monthly_cents, s.currency) }}</td>
             <td class="num muted">{{ money(s.monthly_cents * 12, s.currency) }}</td>
             <td>{{ s.bank }}</td>
@@ -99,6 +103,32 @@
 <p class="muted">No subscriptions recorded yet. Add the first one below.</p>
 {% endif %}
 
+{% if unlinked_charges %}
+<h2>Marked subscription charges to review</h2>
+<p class="muted">These charges are excluded from regular expense totals but are not linked to a subscription plan until you choose one.</p>
+<table class="grid">
+    <thead><tr><th>Date</th><th>Charge</th><th>Bank</th><th class="num">Amount</th><th>Link to</th></tr></thead>
+    <tbody>
+    {% for charge in unlinked_charges %}
+    <tr>
+        <td>{{ charge.occurred_on }}</td><td>{{ charge.merchant }}</td><td>{{ charge.bank }}</td>
+        <td class="num">{{ money(charge.amount_cents, charge.currency) }}</td>
+        <td><form method="post" action="/subscriptions/link-charge" class="form-row">
+            <input type="hidden" name="charge_id" value="{{ charge.id }}">
+            <select name="subscription_id" required>
+                <option value="">Choose subscription</option>
+                {% for choice in subscription_choices if choice.bank == charge.bank %}
+                <option value="{{ choice.id }}">{{ choice.description }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit">Link</button>
+        </form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
 <details {% if not subscriptions %}open{% endif %}>
     <summary>Add a subscription</summary>
     <fieldset>
@@ -109,11 +139,10 @@
                 <input type="text" name="monthly" size="10" placeholder="24,90" required></label>
             <label>Bank
                 <select name="bank">
-                    <option value="">-- pick or type --</option>
-                    {% for b in all_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+                    <option value="">-- choose a bank --</option>
+                    {% for b in active_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
                 </select>
             </label>
-            <label>or a new bank <input type="text" name="bank_other" size="14"></label>
             <button type="submit">Add</button>
         </form>
     </fieldset>

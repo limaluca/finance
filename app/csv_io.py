@@ -17,7 +17,7 @@ import re
 from . import config
 from .parsing import ParsedTransaction, parse_date_input, parse_money_input
 
-COLUMNS = ["date", "time", "merchant", "category", "amount", "currency"]
+COLUMNS = ["date", "time", "merchant", "category", "amount", "currency", "bank"]
 
 # Accepted spellings for each column, so a hand-edited or translated file still
 # imports. Keys are what we call them internally.
@@ -29,6 +29,7 @@ ALIASES = {
     "category": {"category", "categoria"},
     "amount": {"amount", "valor", "value", "total", "price", "preco", "preço"},
     "currency": {"currency", "moeda"},
+    "bank": {"bank", "banco", "card", "cartao", "cartão"},
 }
 
 
@@ -45,6 +46,7 @@ def export_rows(transactions) -> str:
             tx["category"],
             f"{tx['amount_cents'] / 100:.2f}",
             tx["currency"] or config.CURRENCY,
+            tx["bank"] or "Inter",
         ])
     return buffer.getvalue()
 
@@ -126,6 +128,7 @@ def parse_csv(text: str) -> tuple[list[ParsedTransaction], list[str]]:
             raw_line=f"CSV row {number}",
             confidence=1.0,
             date_source="line",
+            bank=field("bank") or "Inter",
         ))
 
     return transactions, problems

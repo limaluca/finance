@@ -5,8 +5,7 @@
 {% block content %}
 <h1>Confirm before saving</h1>
 <p>Read {{ records|length }} file(s) and found {{ rows|length }} purchase(s).
-Nothing below is in your spending list yet. Edit anything that came out wrong,
-tick the rows you want, then press <b>Confirm and save</b> at the bottom.</p>
+Nothing below is in your spending list yet. Keep regular charges as expenses, or mark a charge as a subscription. Subscription charges stay in transaction history and bill reconciliation, but are excluded from regular expense totals. New marked subscriptions remain unlinked until you review them on the Subscriptions page.</p>
 
 {% if blocked %}
 <div class="alert">
@@ -44,7 +43,7 @@ tick the rows you want, then press <b>Confirm and save</b> at the bottom.</p>
     <thead>
         <tr>
             <th>Keep</th><th>Date</th><th>Time</th><th>Merchant</th>
-            <th>Category</th><th class="num">Amount</th><th>From</th>
+            <th>Bank</th><th>Category</th><th class="num">Amount</th><th>From</th>
         </tr>
     </thead>
     <tbody>
@@ -58,7 +57,7 @@ tick the rows you want, then press <b>Confirm and save</b> at the bottom.</p>
                 <input type="checkbox" name="include_{{ i }}" value="1" class="keep"
                        data-amount="{{ '%.2f' | format(row.amount_cents / 100) }}"
                        {% if locked %}disabled{% endif %}
-                       {% if not locked and not warn and not needs_date %}checked{% endif %}>
+                       {% if not locked and not warn and not needs_date and not row.is_subscription %}checked{% endif %}>
                 {% if locked %}<br><span class="badge dup">duplicate</span>{% endif %}
                 {% if warn %}<br><span class="badge warn">maybe dup</span>{% endif %}
                 {% if needs_date %}<br><span class="badge warn">check date</span>{% endif %}
@@ -66,7 +65,16 @@ tick the rows you want, then press <b>Confirm and save</b> at the bottom.</p>
             <td><input class="date" type="date" name="date_{{ i }}" value="{{ row.occurred_on }}"></td>
             <td><input class="time" type="time" name="time_{{ i }}" value="{{ row.occurred_time or '' }}"></td>
             <td>
-                <input type="text" name="merchant_{{ i }}" value="{{ row.merchant }}">
+                <div class="merchant-review">
+                    <input type="text" name="merchant_{{ i }}" value="{{ row.merchant }}">
+                    <input type="checkbox" name="subscription_{{ i }}" value="1"
+                           class="subscription-keep" {% if locked %}disabled{% endif %}
+                           {% if row.is_subscription %}checked{% endif %} hidden>
+                    <button type="button" class="subscription-toggle{% if row.is_subscription %} active{% endif %}"
+                            aria-pressed="{{ 'true' if row.is_subscription else 'false' }}"
+                            {% if locked %}disabled{% endif %}
+                            onclick="toggleSubscription(this)">Subscription</button>
+                </div>
                 <span class="hint">{{ row.raw_line }}</span>
                 {% if row.duplicate_note %}<br><span class="hint"><b>{{ row.duplicate_note }}</b></span>{% endif %}
                 {% if warn and row.duplicate_expense %}
@@ -96,6 +104,9 @@ tick the rows you want, then press <b>Confirm and save</b> at the bottom.</p>
                 </div>
                 {% endif %}
             </td>
+            <td><select name="bank_{{ i }}">
+                {% for b in card_banks %}<option value="{{ b }}" {% if (row.bank or 'Inter') == b %}selected{% endif %}>{{ b }}</option>{% endfor %}
+            </select></td>
             <td>
                 <select name="category_{{ i }}">
                     {% for c in all_categories %}
@@ -121,9 +132,11 @@ tick the rows you want, then press <b>Confirm and save</b> at the bottom.</p>
         {% set i = rows|length + extra %}
         <tr>
             <td><input type="checkbox" name="include_{{ i }}" value="1" class="keep" data-amount="0"></td>
+            <td></td>
             <td><input class="date" type="date" name="date_{{ i }}" value=""></td>
             <td><input class="time" type="time" name="time_{{ i }}" value=""></td>
             <td><input type="text" name="merchant_{{ i }}" value="" placeholder="add a missing row"></td>
+            <td><select name="bank_{{ i }}">{% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}</select></td>
             <td>
                 <select name="category_{{ i }}">
                     {% for c in all_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
@@ -192,6 +205,18 @@ function setAll(state) {
     updateTally();
 }
 
+function toggleSubscription(button) {
+    var row = button.closest('tr');
+    var box = row ? row.querySelector('input.subscription-keep') : null;
+    if (!box || box.disabled) return;
+    box.checked = !box.checked;
+    button.classList.toggle('active', box.checked);
+    button.setAttribute('aria-pressed', box.checked ? 'true' : 'false');
+    var keep = row.querySelector('input.keep');
+    if (keep && !keep.disabled) keep.checked = !box.checked;
+    updateTally();
+}
+
 function amountOf(box) {
     var row = box.closest('tr');
     var field = row ? row.querySelector('input.amount') : null;
@@ -207,18 +232,39 @@ function amountOf(box) {
 
 function updateTally() {
     var checked = rows().filter(function (b) { return b.checked && !b.disabled; });
-    var total = checked.reduce(function (sum, b) { return sum + amountOf(b); }, 0);
-    var text = checked.length + ' row(s) selected, total {{ currency_symbol() }} '
-        + total.toFixed(2).replace('.', ',');
+    var regular = checked.filter(function (b) {
+        var row = b.closest('tr');
+        var sub = row ? row.querySelector('input.subscription-keep') : null;
+        return !sub || !sub.checked;
+    });
+    var regularTotal = regular.reduce(function (sum, b) { return sum + amountOf(b); }, 0);
+    var subscriptions = Array.prototype.slice.call(
+        document.querySelectorAll('input.subscription-keep:checked:not(:disabled)'));
+    var subscriptionTotal = subscriptions.reduce(function (sum, b) { return sum + amountOf(b); }, 0);
+    var text = regular.length + ' regular expense(s), {{ currency_symbol() }} '
+        + regularTotal.toFixed(2).replace('.', ',');
+    if (subscriptions.length) {
+        text += ' · ' + subscriptions.length + ' subscription charge(s), {{ currency_symbol() }} '
+            + subscriptionTotal.toFixed(2).replace('.', ',');
+    }
     document.getElementById('tally').textContent = text;
     document.getElementById('summary').textContent =
-        'You are about to add ' + text + ' to your spending list.';
+        'You are about to save ' + text + '. Marked subscription charges stay in bill reconciliation and are excluded from regular expense totals.';
     document.getElementById('submit-button').textContent =
-        checked.length ? 'Confirm and save ' + checked.length + ' transaction(s)'
-                       : 'Nothing selected';
+        (checked.length || subscriptions.length) ? 'Confirm and save selected charges'
+                       : (subscriptions.length ? 'Save marked subscription(s)'
+                          : ({{ 'true' if statement_total_cents is not none else 'false' }}
+                             ? 'Save bill total' : 'Nothing selected'));
 }
 
 document.addEventListener('change', function (event) {
+    if (event.target.matches('input.subscription-keep')) {
+        var row = event.target.closest('tr');
+        var keep = row ? row.querySelector('input.keep') : null;
+        if (keep && !keep.disabled) { keep.checked = !event.target.checked; }
+        updateTally();
+        return;
+    }
     if (event.target.matches('input.keep, input.amount')) { updateTally(); }
 });
 document.addEventListener('input', function (event) {
@@ -226,12 +272,13 @@ document.addEventListener('input', function (event) {
 });
 document.getElementById('confirm-form').addEventListener('submit', function (event) {
     var checked = rows().filter(function (b) { return b.checked && !b.disabled; });
-    if (!checked.length) {
+    var subscriptions = document.querySelectorAll('input.subscription-keep:checked:not(:disabled)').length;
+    if (!checked.length && !subscriptions && !{{ 'true' if statement_total_cents is not none else 'false' }}) {
         event.preventDefault();
         alert('Tick at least one row, or press Cancel.');
         return;
     }
-    if (!confirm('Add ' + checked.length + ' transaction(s) to your spending list?')) {
+    if (!confirm('Save ' + checked.length + ' regular expense(s) and ' + subscriptions + ' subscription charge(s)?')) {
         event.preventDefault();
     }
 });

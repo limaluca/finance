@@ -25,6 +25,7 @@ OCR_LANGUAGES = os.environ.get("FINANCE_OCR_LANGUAGES", "pt-BR,en-US").split(","
 DATE_ORDER = os.environ.get("FINANCE_DATE_ORDER", "DMY").upper()
 
 CURRENCY = os.environ.get("FINANCE_CURRENCY", "BRL")
+CARD_BANKS = ("Inter", "Itaú")
 CURRENCY_SYMBOLS = {"BRL": "R$", "USD": "$", "EUR": "€", "GBP": "£"}
 
 MAX_UPLOAD_BYTES = int(os.environ.get("FINANCE_MAX_UPLOAD_BYTES", 20 * 1024 * 1024))

@@ -8,8 +8,8 @@
 
 <div class="monthbar">
     <a href="/fixed?month={{ prev_month }}">&laquo; {{ prev_month }}</a>
-    <span class="current">{{ month }}</span>
-    <a href="/fixed?month={{ next_month }}">{{ next_month }} &raquo;</a>
+    <a href="/fixed?month={{ next_month }}">{{ month_title(next_month) }} &raquo;</a>
+    <span class="current">{{ month_title(month) }}</span>
     {% if not is_current_month %}<a href="/fixed"><b>back to this month</b></a>{% endif %}
     <span class="spacer"></span>
     <span class="hint">Ticks are kept per month, so every month starts pending.</span>

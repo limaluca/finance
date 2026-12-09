@@ -17,6 +17,12 @@
                     value="{{ '%.2f' | format(tx.amount_cents / 100) }}" required></label>
         </div>
         <div class="form-row" style="margin-top:8px">
+            <label>Bank
+                <select name="bank">
+                    {% for b in card_banks %}<option value="{{ b }}" {% if b == tx.bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
+                </select>
+            </label>
+            <label><input type="checkbox" name="is_subscription" value="1" {% if tx.is_subscription %}checked{% endif %}> Subscription charge</label>
             <label>Category
                 <select name="category">
                     {% for c in all_categories %}

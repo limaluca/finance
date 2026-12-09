@@ -71,38 +71,20 @@
 
 <h2>By bank</h2>
 <table class="grid">
-    <thead>
-        <tr>
-            <th>Bank</th><th class="num">Plans</th>
-            <th class="num">{{ month_label }}</th><th>Share</th>
-            <th class="num">Still owed</th>
-            <th>Progress</th>
-        </tr>
-    </thead>
+    <thead><tr><th>Bank</th><th class="num">Plans</th><th class="num">{{ month_label }}</th><th>Share</th><th class="num">Still owed</th><th>Progress</th></tr></thead>
     <tbody>
     {% for b in by_bank if b.plan_count %}
-        <tr>
-            <td><a href="/installments?bank={{ b.bank | urlencode }}&month={{ month }}"><b>{{ b.bank }}</b></a></td>
-            <td class="num">{{ b.due_count }}{% if b.plan_count != b.due_count %}<span class="muted"> of {{ b.plan_count }}</span>{% endif %}</td>
-            <td class="num">{{ money(b.monthly_cents) }}</td>
-            <td>{{ bars.share(b.monthly_cents, overall.monthly_cents) }}</td>
-            <td class="num">{{ money(b.pending_cents) }}</td>
-            <td>{{ bars.meter(b.paid_installments * 100
-                              / (b.paid_installments + b.remaining_installments)
-                              if b.paid_installments + b.remaining_installments else 0) }}</td>
-        </tr>
+    <tr>
+        <td><a href="/installments?bank={{ b.bank | urlencode }}&month={{ month }}"><b>{{ b.bank }}</b></a></td>
+        <td class="num">{{ b.due_count }}{% if b.plan_count != b.due_count %}<span class="muted"> of {{ b.plan_count }}</span>{% endif %}</td>
+        <td class="num">{{ money(b.monthly_cents) }}</td>
+        <td>{{ bars.share(b.monthly_cents, overall.monthly_cents) }}</td>
+        <td class="num">{{ money(b.pending_cents) }}</td>
+        <td>{{ bars.meter(b.paid_installments * 100 / (b.paid_installments + b.remaining_installments) if b.paid_installments + b.remaining_installments else 0) }}</td>
+    </tr>
     {% endfor %}
     </tbody>
-    <tfoot>
-        <tr>
-            <th>All banks</th>
-            <th class="num">{{ overall.due_count }}</th>
-            <th class="num">{{ money(overall.monthly_cents) }}</th>
-            <th></th>
-            <th class="num">{{ money(overall.pending_cents) }}</th>
-            <th></th>
-        </tr>
-    </tfoot>
+    <tfoot><tr><th>All banks</th><th class="num">{{ overall.due_count }}</th><th class="num">{{ money(overall.monthly_cents) }}</th><th></th><th class="num">{{ money(overall.pending_cents) }}</th><th></th></tr></tfoot>
 </table>
 
 <h2>Every plan
@@ -114,17 +96,14 @@
     <form method="get" action="/installments" class="form-row">
         <input type="hidden" name="month" value="{{ month }}">
         <label>Bank
-            <select name="bank">
-                <option value="">All banks</option>
-                {% for b in banks %}
-                <option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}</option>
-                {% endfor %}
+            <select name="bank"><option value="">All banks</option>
+                {% for b in banks %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
             </select>
         </label>
         <label><input type="checkbox" name="finished" value="1"
                       {% if show_finished %}checked{% endif %}> show finished plans</label>
         <button type="submit">Apply</button>
-        <a href="/installments">Clear</a>
+        <a href="/installments{% if selected_bank %}?bank={{ selected_bank | urlencode }}&amp;month={{ month }}{% else %}?month={{ month }}{% endif %}">Clear</a>
         <span class="hint">
             {{ totals.due_count }} due in {{ month_label }}, {{ money(totals.monthly_cents) }};
             {{ totals.pending_installments }} installment(s) left,
@@ -144,12 +123,12 @@
                 </th>
             {%- endmacro %}
             {{ sort_header('description', 'Expense') }}
+            {{ sort_header('bank', 'Bank') }}
             {{ sort_header('amount', 'Installment', 'num') }}
             {{ sort_header('due', 'In ' ~ month_label, 'num') }}
             {{ sort_header('progress', 'Progress') }}
             {{ sort_header('owed', 'Still owed', 'num') }}
             {{ sort_header('ends', 'Ends') }}
-            {{ sort_header('bank', 'Bank') }}
             <th></th>
         </tr>
     </thead>
@@ -157,6 +136,7 @@
     {% for p in plans %}
         <tr class="{% if p.upcoming %}row-warn{% elif p.finished %}row-paid{% endif %}">
             <td>{{ p.description }}</td>
+            <td>{{ p.bank }}</td>
             <td class="num">{{ money(p.monthly_cents, p.currency) }}</td>
             <td class="num">
                 {%- if p.due_now %}{{ p.number }} / {{ p.total }}
@@ -207,12 +187,10 @@
                 <label>Installment amount
                     <input type="text" name="monthly" size="10" placeholder="68,00" required></label>
                 <label>Bank
-                    <select name="bank">
-                        <option value="">-- pick or type below --</option>
-                        {% for b in banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+                    <select name="bank"><option value="">-- choose a bank --</option>
+                        {% for b in active_banks %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
                     </select>
                 </label>
-                <label>or a new bank <input type="text" name="bank_other" size="14"></label>
             </div>
             <div class="form-row" style="margin-top:8px">
                 <label>Total installments

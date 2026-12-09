@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block window %}App Settings{% endblock %}
+
+{% block content %}
+<h1>Settings</h1>
+<p class="hint">Banks listed here are shared by spending, screenshot review, installments, subscriptions, and statement filters. Rename a bank to update its linked records. To remove a bank with records, move them to another bank first.</p>
+
+<fieldset>
+    <legend>Overview amounts</legend>
+    <p class="hint">Income applies to every month. Leave a field blank to clear it. Values are stored in the app's currency.</p>
+    <form method="post" action="/settings/overview" class="form-row">
+        <label>Monthly income (net) · applies to all months
+            <input type="text" name="monthly_income" inputmode="decimal"
+                   value="{% if overview_income_cents is not none %}{{ money(overview_income_cents) }}{% endif %}"
+                   placeholder="e.g. 5.000,00"></label>
+        <label>Savings (cash)
+            <input type="text" name="savings_amount" inputmode="decimal"
+                   value="{% if overview_savings_cents is not none %}{{ money(overview_savings_cents) }}{% endif %}"
+                   placeholder="e.g. 10.000,00"></label>
+        <button type="submit">Save amounts</button>
+    </form>
+    {% if overview_savings_updated %}<p class="hint">Savings last edited: {{ overview_savings_updated[:19].replace('T', ' ') }} UTC</p>{% endif %}
+</fieldset>
+
+<fieldset>
+    <legend>Screenshot templates</legend>
+    <p class="hint">Only enabled readers are used when you upload screenshots. Inter includes its notification and in app statement formats. Wallet is a separate Apple Wallet layout. Other banks can be added here when their screenshot reader is available.</p>
+    <form method="post" action="/settings/upload-templates" class="form-row">
+        {% for key, label in available_upload_templates.items() %}
+        <label class="check-label"><input type="checkbox" name="template_{{ key }}" value="1" {% if key in upload_templates %}checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+        <button type="submit">Save screenshot templates</button>
+    </form>
+</fieldset>
+
+<fieldset>
+    <legend>Banks used in the app</legend>
+    <p class="hint">Counts show how many expenses, installment plans, and subscriptions are linked to each bank. Archiving removes a bank from active choices while keeping its full history and original bank label.</p>
+    <table class="grid bank-list-table">
+        <thead><tr><th>Bank</th><th class="num">Expenses</th><th class="num">Installments</th><th class="num">Subscriptions</th><th></th></tr></thead>
+        <tbody>
+        {% for bank in banks %}
+        {% set deps = bank_dependencies[bank] %}
+        <tr>
+            <td><b>{{ bank }}</b>{% if bank not in active_banks %}<br><span class="muted">Archived · history retained</span>{% endif %}</td>
+            <td class="num">{{ deps.transaction_count }}</td>
+            <td class="num">{{ deps.installment_count }}</td>
+            <td class="num">{{ deps.subscription_count }}</td>
+            <td class="num">
+                <details class="bank-edit">
+                    <summary>Edit</summary>
+                    <div class="bank-edit-panel">
+                        <form method="post" action="/settings/banks/edit" class="form-row">
+                            <input type="hidden" name="old_name" value="{{ bank }}">
+                            <label>Bank name <input type="text" name="new_name" value="{{ bank }}" maxlength="32" required></label>
+                            <button type="submit">Save name</button>
+                        </form>
+                        {% if bank in active_banks and bank in card_banks %}
+                        <form method="post" action="/settings/cutoff" class="form-row">
+                            <input type="hidden" name="bank" value="{{ bank }}">
+                            <label>Statement cutoff day <input type="number" name="cutoff" min="1" max="31" value="{{ cutoffs[bank] }}" required></label>
+                            <button type="submit">Save cutoff</button>
+                        </form>
+                        {% endif %}
+                        {% if bank in active_banks %}
+                        <form method="post" action="/settings/banks/delete" class="form-row" onsubmit="return confirm('Archive {{ bank }}? All linked records will stay attached to {{ bank }} and remain available in history.')">
+                            <input type="hidden" name="bank" value="{{ bank }}">
+                            <button type="submit">Archive bank</button>
+                            <span class="hint">Past records stay linked to {{ bank }}.</span>
+                        </form>
+                        {% else %}
+                        <form method="post" action="/settings/banks" class="form-row">
+                            <input type="hidden" name="bank" value="{{ bank }}">
+                            <button type="submit">Restore as active bank</button>
+                        </form>
+                        {% endif %}
+                    </div>
+                </details>
+            </td>
+        </tr>
+        {% else %}<tr><td colspan="5" class="muted">No banks are currently in use.</td></tr>{% endfor %}
+        </tbody>
+    </table>
+</fieldset>
+
+<fieldset>
+    <legend>Add a card bank</legend>
+    <form method="post" action="/settings/banks" class="form-row">
+        <label>Bank name
+            <input type="text" name="bank" maxlength="32" placeholder="e.g. BTG" required></label>
+        <button type="submit">Add bank</button>
+    </form>
+    <p class="hint">Inter keeps its existing bill-month rule. New banks use the standard cutoff cycle; adjust the cutoff above as needed.</p>
+</fieldset>
+
+<fieldset id="category-rules">
+    <legend>Category rules</legend>
+    <p>These rules match part of a merchant name and choose a category for future imports. The most specific matching rule wins.</p>
+    <p><a href="/docs/category-rules-guide" target="_blank" rel="noopener">Read the category rules guide</a></p>
+    {% if rules %}
+    <div class="cards">
+        {% for rule in rules %}
+        <details class="card">
+            <summary><b>{{ rule.pattern }}</b> &rarr; {{ rule.category }} <span class="muted">({{ rule.hits }} correction(s))</span></summary>
+            <form method="post" action="/settings/category-rules/save" class="form-row">
+                <input type="hidden" name="previous_pattern" value="{{ rule.pattern }}">
+                <label>Merchant text contains <input type="text" name="pattern" value="{{ rule.pattern }}" required></label>
+                <label>Category <select name="category">{% for category in all_categories %}<option value="{{ category }}" {% if category == rule.category %}selected{% endif %}>{{ category }}</option>{% endfor %}</select></label>
+                <button type="submit">Save rule</button>
+            </form>
+            <form method="post" action="/rules/delete" onsubmit="return confirm('Delete this category rule?')">
+                <input type="hidden" name="pattern" value="{{ rule.pattern }}">
+                <button type="submit">Delete rule</button>
+            </form>
+            <p class="muted">Last updated: {{ rule.updated_at.replace('T', ' ')[:16] }}</p>
+        </details>
+        {% endfor %}
+    </div>
+    {% else %}<p class="muted">No learned rules yet. Built-in categorization keywords are still active.</p>{% endif %}
+    <details><summary>Add a category rule</summary>
+        <form method="post" action="/settings/category-rules/save" class="form-row">
+            <label>Merchant text contains <input type="text" name="pattern" placeholder="e.g. sesc turismo" required></label>
+            <label>Category <select name="category">{% for category in all_categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select></label>
+            <button type="submit">Add rule</button>
+        </form>
+    </details>
+</fieldset>
+
+<fieldset>
+    <legend>App defaults</legend>
+    <p>Currency: <b>{{ currency }}</b></p>
+    <p>Date order: <b>{{ date_order }}</b></p>
+</fieldset>
+{% endblock %}
+
+{% block status %}{{ banks|length }} bank(s) in use{% endblock %}

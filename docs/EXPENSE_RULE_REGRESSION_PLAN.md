@@ -17,6 +17,10 @@ case there whenever a real screenshot exposes a new failure.
 ### Screenshot parsing and dates
 
 - Wallet, notification, and bank statement layouts dispatch to the right parser.
+- Itaú's `Linha do tempo do cartão` layout uses the date header for subsequent
+  purchases and excludes entries explicitly marked `Cancelada`.
+- Itaú timeline rows with an installment suffix (for example `R$ 500,00 em 3x`)
+  keep the merchant name separate from the amount and retain the full purchase.
 - A statement row above the first visible date header gets the next calendar day.
 - A row under a visible date header gets that exact date.
 - Six purchases under one visible header all keep that header's date.

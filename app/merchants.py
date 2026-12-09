@@ -16,6 +16,7 @@ CANONICAL_RULES: list[tuple[re.Pattern, str]] = [
     # iFood's acquirer prefix is "IFD", sometimes with the restaurant appended.
     (re.compile(r"\b(?:ifd|ifood|i food)\b"), "iFood"),
     (re.compile(r"\buber\b"), "Uber"),
+    (re.compile(r"^sesc\s+turismo$"), "Sesc Turismo"),
     # The ride app 99 bills as "99", "99*", "99pop", "99 Tecnologia".
     (re.compile(r"^99(?:\b|pop|app|taxi|tecnologia)"), "99"),
 ]

@@ -6,17 +6,18 @@
 {% set share = bars.share %}
 
 {% block content %}
-<h1>Summary <span class="muted">&mdash; {{ month }} bill</span></h1>
+<h1>Summary <span class="muted">&mdash; calendar month {{ month }}</span></h1>
 <p class="hint">
-    Card purchases use the <b>{{ month }}</b> statement (cutoff day {{ statement_cutoff }}).
-    Installments and fixed bills use calendar <b>{{ month }}</b>.
+    Card totals use bill month {{ statement_month }}:
+    {% for bank in summary_banks %}{{ bank }} {{ statement_periods[bank] }}{% if not loop.last %}; {% endif %}{% endfor %}.
+    Installments, subscriptions, and fixed bills use calendar <b>{{ month }}</b>.
 </p>
 
 <div class="monthbar">
     <a href="/summary?month={{ prev_month }}">&laquo; {{ prev_month }}</a>
     <span class="current">{{ month }}</span>
-    <a href="/summary?month={{ next_month }}">{{ next_month }} &raquo;</a>
-    {% if not is_current_month %}<a href="/summary"><b>back to current statement</b></a>{% endif %}
+    <a href="/summary?month={{ next_month }}">{{ month_title(next_month) }} &raquo;</a>
+    {% if not is_current_month %}<a href="/summary"><b>back to this month</b></a>{% endif %}
     <span class="spacer"></span>
     <form method="get" action="/summary" class="form-row">
         <label>Jump to
@@ -30,24 +31,28 @@
     </form>
 </div>
 
-<div class="cards">
+<div class="cards summary-card-row">
     <a class="card big" href="/?statement={{ month }}">
-        <span class="label">Committed this bill month</span>
+        <span class="label">Building card bills + {{ month }} commitments</span>
         <span class="value">{{ money(monthly_total) }}</span>
     </a>
-    <div class="card">
-        <span class="label">Inter building bill &mdash; {{ month }}</span>
-        <span class="value">{{ money(inter_total) }}</span>
-        <span class="label">
-            {{ money(card_spending) }} card expenses +
-            {{ money(inter_commitments) }} Inter installments/subscriptions
-        </span>
-    </div>
-    <a class="card" href="/?statement={{ month }}">
-        <span class="label">{{ month }} card statement</span>
-        <span class="value">{{ money(card_spending) }}</span>
-        <span class="label">Purchases {{ statement_period }}</span>
+    {% for bank in summary_banks %}
+    <a class="card" href="/?statement={{ statement_month }}&amp;bank={{ bank | urlencode }}">
+        <span class="label">{{ bank }} statement &mdash; {{ statement_month }}</span>
+        <span class="value">{{ money(itau_total if bank == 'Itaú' else card_spending_by_bank[bank]) }}</span>
+        <span class="label">{{ card_counts[bank] }} operations &middot; purchases {{ money(card_spending_by_bank[bank]) }}</span>
+        <span class="label">{{ statement_periods[bank] }}</span>
+        {% if bank == 'Itaú' and itau_installments %}
+        <span class="label">Includes {{ money(itau_installments) }} in installments</span>
+        {% endif %}
+        {% if bank_bill_totals[bank] is not none %}
+        {% set difference = bank_bill_totals[bank] - (itau_total if bank == 'Itaú' else card_spending_by_bank[bank]) %}
+        {% if difference | abs > 1000 %}
+        <span class="label">Difference from purchases + installments: {{ money(difference) }}</span>
+        {% endif %}
+        {% endif %}
     </a>
+    {% endfor %}
     <a class="card" href="/installments?month={{ month }}">
         <span class="label">Installments</span>
         <span class="value">{{ money(installments.monthly_cents) }}</span>
@@ -70,14 +75,14 @@
 <h2>Where the money goes</h2>
 <table class="grid">
     <thead>
-        <tr><th>Bucket</th><th class="num">This month</th><th>Share</th><th></th></tr>
+        <tr><th>Bucket</th><th class="num">Amount</th><th>Share</th><th></th></tr>
     </thead>
     <tbody>
         <tr>
-            <td><b>Card statement</b> <span class="muted">{{ card_count }} purchase(s) &middot; {{ statement_period }}</span></td>
-            <td class="num">{{ money(card_spending) }}</td>
-            <td>{{ share(card_spending, monthly_total) }}</td>
-            <td class="num"><a href="/?statement={{ month }}">see all</a></td>
+            <td><b>Card expenses</b> <span class="muted">{{ card_count }} charge(s) from building statements; {{ money(subscription_spending_by_bank.values() | sum) }} marked subscription charge(s) are counted below.</span></td>
+            <td class="num">{{ money(card_expenses_for_total) }}</td>
+            <td>{{ share(card_expenses_for_total, monthly_total) }}</td>
+            <td class="num">{% for bank in summary_banks %}<a href="/?statement={{ statement_month }}&amp;bank={{ bank | urlencode }}">{{ bank }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</td>
         </tr>
         <tr>
             <td><b>Installments</b> <span class="muted">{{ installments.due_count }} plan(s) due</span></td>
@@ -112,8 +117,9 @@
 </table>
 
 <p class="hint">
-    Commitments (installments, subscriptions and fixed bills) come to
-    <b>{{ money(committed_total) }}</b> in {{ month }} before you spend anything on the card.
+    Installments, subscriptions, and fixed bills total
+    <b>{{ money(committed_total) }}</b> for calendar {{ month }}. Card statement values
+    above are for the bills currently building.
     {% if installments.pending_cents %}
     Installments still owe <b>{{ money(installments.pending_cents) }}</b> across
     {{ installments.pending_installments }} installment(s) after this month.
@@ -125,50 +131,16 @@
     {% endif %}
 </p>
 
-{% if by_bank %}
-<h2>Fixed commitments by bank</h2>
-<table class="grid">
-    <thead>
-        <tr>
-            <th>Bank</th><th class="num">Installments</th><th class="num">Subscriptions</th>
-            <th class="num">Per month</th><th class="num">Still owed</th>
-        </tr>
-    </thead>
-    <tbody>
-    {% for b in by_bank %}
-        <tr>
-            <td><b>{{ b.bank }}</b></td>
-            <td class="num">{{ money(b.monthly_cents) }}
-                <span class="muted">({{ b.plan_count }})</span></td>
-            <td class="num">{{ money(b.subscription_cents) }}
-                <span class="muted">({{ b.subscription_count }})</span></td>
-            <td class="num"><b>{{ money(b.total_monthly_cents) }}</b></td>
-            <td class="num">{{ money(b.pending_cents) }}</td>
-        </tr>
-    {% endfor %}
-    </tbody>
-    <tfoot>
-        <tr>
-            <th>All banks</th>
-            <th class="num">{{ money(installments.monthly_cents) }}</th>
-            <th class="num">{{ money(subscriptions.monthly_cents) }}</th>
-            <th class="num">{{ money(installments.monthly_cents + subscriptions.monthly_cents) }}</th>
-            <th class="num">{{ money(installments.pending_cents) }}</th>
-        </tr>
-    </tfoot>
-</table>
-{% endif %}
-
 <div class="two-up">
 {% if top_categories %}
 <div>
-    <h2>Top categories <span class="muted">{{ month }}</span></h2>
+    <h2>Top categories <span class="muted">building card bills</span></h2>
     <table class="grid">
         <thead><tr><th>Category</th><th class="num">Total</th></tr></thead>
         <tbody>
         {% for row in top_categories %}
             <tr>
-                <td><a href="/?statement={{ month }}&category={{ row.category | urlencode }}">{{ row.category }}</a></td>
+                <td>{{ row.category }}</td>
                 <td class="num">{{ money(row.total) }}</td>
             </tr>
         {% endfor %}
@@ -179,7 +151,7 @@
 
 {% if top_merchants %}
 <div>
-    <h2>Top merchants <span class="muted">{{ month }}</span></h2>
+    <h2>Top merchants <span class="muted">building card bills</span></h2>
     <table class="grid">
         <thead><tr><th>Merchant</th><th class="num">Times</th><th class="num">Total</th></tr></thead>
         <tbody>

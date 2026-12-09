@@ -1,4 +1,4 @@
-"""Checks that each screenshot format still reaches the right parser.
+"""Checks screenshot parsing rules and the small Overview proof of concept.
 
 Guards three things that are easy to break when a parser is added or tweaked:
 the dispatcher in `parsing.parse_screenshot` picking the wrong reader, the
@@ -152,6 +152,139 @@ def main() -> None:
             print("   got:")
             for row in got:
                 print(f"     {row}")
+
+    print("\nItaú Movimentações template")
+    itau_sample = """\
+22 de novembro
+Mercado Central
+R$ 12,00
+Cartão físico
+Sesc Turismo
+R$ 25,09
+Cartão físico
+"""
+    itau_boxes = []
+    for index, text in enumerate(itau_sample.splitlines()):
+        if not text.strip():
+            continue
+        x = 0.88 if text.startswith("R$") else 0.05
+        itau_boxes.append(TextBox(text=text, x=x, y=index / 100,
+                                  width=0.1, height=0.005, confidence=0.99))
+    itau_rows = parse_screenshot(itau_boxes, reference_date=date(2026, 11, 23),
+                                 today=date(2026, 11, 23))
+    itau_got = [(t.occurred_on, t.merchant, t.amount_cents, t.bank, t.source_format)
+                for t in itau_rows]
+    itau_expected = [
+        ("2026-11-22", "Mercado Central", 1200, "Itaú", "itau"),
+        ("2026-11-22", "Sesc Turismo", 2509, "Itaú", "itau"),
+    ]
+    ok = itau_got == itau_expected
+    failures += 0 if ok else 1
+    print(f"  bank-specific reader + two dated purchases  {'ok' if ok else f'FAILED: {itau_got!r}'}")
+
+    print("\nItaú card timeline template")
+    timeline_sample = """\
+Linha do tempo do cartão
+Hoje, 7 de dezembro
+Apple pay
+Uber Uber * Pending
+R$ 18,91
+Apple pay
+99 Cancelada
+R$ 7,50
+Apple pay
+M V F De Araujo Otico
+R$ 500,00 em 3x
+Ontem, 6 de dezembro
+Apple pay
+Uber Uber *trip Help.u
+R$ 8,92
+Apple pay
+DI *uberrides Cancelada
+R$ 11,90
+Apple pay
+Spazio Mateus
+R$ 44,00
+"""
+    timeline_rows = parse_screenshot(
+        as_boxes(timeline_sample), reference_date=date(2026, 12, 7),
+        today=date(2026, 12, 7), enabled_templates={"itau"})
+    timeline_got = [(t.occurred_on, t.merchant, t.amount_cents, t.source_format)
+                    for t in timeline_rows]
+    timeline_expected = [
+        ("2026-12-07", "Uber", 1891, "itau-timeline"),
+        ("2026-12-07", "M V F De Araujo Otico", 50000, "itau-timeline"),
+        ("2026-12-06", "Uber", 892, "itau-timeline"),
+        ("2026-12-06", "Spazio Mateus", 4400, "itau-timeline"),
+    ]
+    ok = timeline_got == timeline_expected
+    failures += 0 if ok else 1
+    print(f"  grouped dates, installments, canceled rows  "
+          f"{'ok' if ok else f'FAILED: {timeline_got!r}'}")
+
+    print("\nItaú refunds/estornos")
+    refund_sample = """\
+22 de novembro
+Redução mensalidade - plano do cartão
+-R$ 23,75
+Cartão físico
+"""
+    refund_boxes = []
+    for index, text in enumerate(refund_sample.splitlines()):
+        if not text.strip():
+            continue
+        x = 0.85 if "R$" in text else 0.05
+        refund_boxes.append(TextBox(text=text, x=x, y=index / 100,
+                                    width=0.1, height=0.005, confidence=0.99))
+    refund_rows = parse_screenshot(
+        refund_boxes, reference_date=date(2026, 11, 22),
+        today=date(2026, 11, 22), enabled_templates={"itau"})
+    refund_got = [(t.occurred_on, t.merchant, t.amount_cents, t.source_format)
+                  for t in refund_rows]
+    refund_expected = [
+        ("2026-11-22", "Redução mensalidade - plano do cartão", -2375, "itau"),
+    ]
+    ok = refund_got == refund_expected
+    failures += 0 if ok else 1
+    print(f"  negative amount kept as a credit  "
+          f"{'ok' if ok else f'FAILED: {refund_got!r}'}")
+
+    print("\nItaú timeline bill-summary card")
+    summary_sample = """\
+Linha do tempo do cartão
+Hoje, 9 de dezembro
+Apple pay
+Lavanderia 60 Minutos
+R$ 15,00
+Ontem, 8 de dezembro
+Fatura Fechada
+R$ 2.173,40
+Vence em 15/12/2026
+7 de dezembro
+Apple pay
+Armazzem Be Life
+R$ 29,96
+"""
+    summary_boxes = []
+    for index, text in enumerate(summary_sample.splitlines()):
+        if not text.strip():
+            continue
+        x = 0.85 if "R$" in text else 0.05
+        summary_boxes.append(TextBox(text=text, x=x, y=index / 100,
+                                     width=0.1, height=0.005, confidence=0.99))
+    summary_rows = parse_screenshot(
+        summary_boxes, reference_date=date(2026, 12, 9),
+        today=date(2026, 12, 9), enabled_templates={"itau"})
+    summary_got = [(t.occurred_on, t.merchant, t.amount_cents)
+                   for t in summary_rows]
+    summary_expected = [
+        ("2026-12-09", "Lavanderia 60 Minutos", 1500),
+        ("2026-12-07", "Armazzem Be Life", 2996),
+    ]
+    ok = summary_got == summary_expected
+    failures += 0 if ok else 1
+    print(f"  'Fatura Fechada' total ignored  "
+          f"{'ok' if ok else f'FAILED: {summary_got!r}'}")
 
     print("\nduplicates across sources")
     # The first reading is what is already saved; every other way of feeding the
@@ -366,24 +499,23 @@ Domingo, 13 de set
           f"{lim.per_day_cents/100:.2f}/day, {lim.left_today_cents/100:.2f} left today  "
           f"{'ok' if ok else 'FAILED'}")
 
-    print("\nstatement cycles (cutoff 21)")
-    cutoff = 21
+    print("\nstatement cycles (cutoff 8)")
+    cutoff = 8
     cases = [
-        ("2025-10-21", "2025-11"),
-        ("2025-10-22", "2025-12"),
-        ("2025-10-06", "2025-11"),
-        ("2025-09-21", "2025-10"),
-        ("2025-09-22", "2025-11"),
+        ("2026-11-08", "2026-11"),
+        ("2026-11-09", "2026-12"),
+        ("2026-12-08", "2026-12"),
+        ("2026-12-09", "2027-01"),
     ]
     for occurred, expected_bill in cases:
-        got = statement.statement_for_date(occurred, cutoff)
+        got = statement.statement_for_date(occurred, cutoff, bank="Itaú")
         ok = got == expected_bill
         failures += 0 if ok else 1
         print(f"  {occurred} -> {got}  {'ok' if ok else f'FAILED (wanted {expected_bill})'}")
-    nov_start, nov_end = statement.statement_period("2025-11", cutoff)
-    ok = (nov_start, nov_end) == ("2025-09-22", "2025-10-21")
+    nov_start, nov_end = statement.statement_period("2026-12", cutoff, bank="Itaú")
+    ok = (nov_start, nov_end) == ("2026-11-09", "2026-12-08")
     failures += 0 if ok else 1
-    print(f"  2025-11 period {nov_start} .. {nov_end}  {'ok' if ok else 'FAILED'}")
+    print(f"  2026-12 period {nov_start} .. {nov_end}  {'ok' if ok else 'FAILED'}")
 
     print("\nmerchant names")
     for raw, expected in NAME_CASES:
@@ -408,6 +540,9 @@ Domingo, 13 de set
         failures += 0 if ok else 1
         print(f"  {merchant:<25} -> {got:<20} "
               f"{'ok' if ok else f'FAILED (wanted {expected})'}")
+
+    from check_overview import run as run_overview_checks
+    failures += run_overview_checks()
 
     print()
     if failures:

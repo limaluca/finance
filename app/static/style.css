@@ -129,6 +129,10 @@ button, input[type="submit"] {
 }
 
 button:active, input[type="submit"]:active { border-style: inset; }
+.action-button { display: inline-block; background: #c0c0c0; border: 2px outset #dfdfdf;
+    color: #000; font: 11px Tahoma, Verdana, sans-serif; padding: 4px 10px;
+    text-decoration: none; }
+.action-button:active { border-style: inset; }
 button.link { border: none; background: none; color: #0000cc; cursor: pointer;
     min-width: 0; padding: 0; text-decoration: underline; }
 button.link:hover { color: #cc0000; }
@@ -172,6 +176,8 @@ td.debit { color: #000; }
 /* --- summary cards ---------------------------------------------------- */
 
 .cards { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.summary-card-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.summary-card-row > .card { box-sizing: border-box; height: 100%; min-width: 0; }
 
 .card {
     background: #c0c0c0;
@@ -192,6 +198,25 @@ a.card.big:hover { border-color: #fff; }
 a.card.big,
 a.card.big:visited,
 a.card.big:hover { color: #fff; }
+
+.bank-list-table { margin-bottom: 8px; }
+.bank-edit { display: inline-block; position: relative; text-align: left; }
+.bank-edit > summary { color: #0000cc; text-decoration: underline; }
+.bank-edit-panel {
+    background: #c0c0c0;
+    border: 2px outset #dfdfdf;
+    min-width: 360px;
+    padding: 8px;
+    position: absolute;
+    right: 0;
+    top: 100%;
+    z-index: 5;
+}
+.bank-edit-panel form { margin: 4px 0; }
+.merchant-review { display: flex; align-items: center; gap: 6px; }
+.merchant-review > input[type="text"] { min-width: 0; flex: 1; }
+.subscription-toggle { flex: 0 0 auto; padding: 3px 7px; font-size: 11px; white-space: nowrap; }
+.subscription-toggle.active { background: #000080; color: #fff; }
 
 /* --- messages --------------------------------------------------------- */
 
@@ -458,9 +483,56 @@ table.grid td.pick, table.grid th.pick { text-align: center; width: 22px; }
 /* --- summary screen --------------------------------------------------- */
 
 .card.big { background: #000080; color: #fff; min-width: 190px; }
+.summary-card-row > .card.big { min-width: 0; }
+
+@media (max-width: 760px) {
+    .summary-card-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .overview-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .overview-bar-row { grid-template-columns: minmax(72px, 110px) minmax(35px, 1fr) auto; gap: 5px; }
+    .overview-section { min-width: 0; overflow-wrap: anywhere; }
+    .overview-monthbar { flex-wrap: wrap; }
+}
 
 .two-up { display: flex; flex-wrap: wrap; gap: 14px; }
 .two-up > div { flex: 1; min-width: 260px; }
+
+/* --- compact financial overview -------------------------------------- */
+.overview-section {
+    background: #d4d0c8;
+    border: 2px groove #dfdfdf;
+    margin: 12px 0;
+    padding: 8px;
+}
+.overview-section h2 { margin: 0 0 8px; }
+.overview-section h3 { margin: 10px 0 5px; }
+.overview-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.overview-cards .card { min-width: 0; overflow-wrap: anywhere; }
+.overview-stack, .overview-track {
+    background: #fff;
+    border: 1px inset #808080;
+    box-sizing: border-box;
+    height: 15px;
+    overflow: hidden;
+    width: 100%;
+}
+.overview-stack { display: flex; }
+.overview-stack span { height: 100%; }
+.stack-card { background: #000080; }
+.stack-installments { background: #008080; }
+.stack-subscriptions { background: #808000; }
+.stack-fixed { background: #800080; }
+.overview-legend { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 6px 0; padding-left: 18px; }
+.overview-bars { display: grid; gap: 5px; }
+.overview-bar-row { align-items: center; display: grid; gap: 7px; grid-template-columns: minmax(82px, 150px) minmax(50px, 1fr) auto; }
+.overview-bar-label { overflow-wrap: anywhere; }
+.overview-track { height: 12px; }
+.overview-track > span { background: #000080; display: block; height: 100%; }
+.overview-income-bar { background: #008000 !important; }
+.overview-income-bar.over-income { background: #a00000 !important; }
+.overview-list { list-style: none; margin: 0; padding: 0; }
+.overview-list li { align-items: center; border-bottom: 1px solid #aaa; display: flex; gap: 8px; justify-content: space-between; padding: 5px 2px; }
+.overview-negative { color: #a00000; }
+.overview-savings-value { font-size: 20px; font-weight: bold; }
 
 /* --- month stepper ----------------------------------------------------- */
 

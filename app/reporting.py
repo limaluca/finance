@@ -82,21 +82,45 @@ def month_view(month: str | None = None, today: date | None = None) -> dict:
     rollups = commitments.by_bank(installment_rows, subscription_rows,
                                   month=statement_month)
 
+    subscription_by_bank: dict[str, int] = {}
+    for row in subscription_rows:
+        subscription_by_bank[row["bank"]] = (
+            subscription_by_bank.get(row["bank"], 0) + row["monthly_cents"])
+
+    # Every bank with any activity: a card bill, installments, or a
+    # subscription. The card-only list misses the banks that never had
+    # transactions imported, such as Mercado Pago and PicPay.
+    all_banks: list[str] = list(banks)
+    for row in installment_rows:
+        if row["bank"] not in all_banks:
+            all_banks.append(row["bank"])
+    for bank in subscription_by_bank:
+        if bank not in all_banks:
+            all_banks.append(bank)
+
     cards = []
-    for bank in banks:
+    for bank in all_banks:
         rows = [tx for tx in transactions if tx["bank"] == bank]
         purchases = sum(tx["amount_cents"] for tx in rows)
         installments_cents = sum(
             rollup.monthly_cents for rollup in rollups
             if rollup.bank.casefold() == bank.casefold())
+        subscriptions_cents = subscription_by_bank.get(bank, 0)
+        if not (purchases or installments_cents or subscriptions_cents):
+            continue
         cards.append({
             "bank": bank,
             "period": statement.period_label(statement_month, bank=bank),
             "purchases_cents": purchases,
             "installments_cents": installments_cents,
+            "subscriptions_cents": subscriptions_cents,
             "total_cents": purchases + installments_cents,
             "count": sum(1 for tx in rows if tx["amount_cents"] > 0),
         })
+    # Biggest bill first, then the biggest subscription-only bank.
+    cards.sort(key=lambda card: (-card["total_cents"],
+                                 -card["subscriptions_cents"],
+                                 card["bank"].casefold()))
 
     category_totals: dict[str, int] = {}
     for tx in transactions:

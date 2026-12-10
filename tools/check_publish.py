@@ -121,6 +121,20 @@ def run() -> int:
             check("caption shows free money when income is set",
                   "Livre" in chart.caption_for(rich))
 
+            # A bank with only a subscription must still appear on the card.
+            db.create_subscription("Outro banco", 5000, "C6")
+            with_subs = reporting.month_view(month, today)
+            c6 = next((card for card in with_subs["cards"]
+                       if card["bank"] == "C6"), None)
+            check("subscription-only bank is listed",
+                  c6 is not None and c6["total_cents"] == 0
+                  and c6["subscriptions_cents"] == 5000, str(c6))
+            totals = [card["total_cents"] for card in with_subs["cards"]]
+            check("banks are sorted biggest bill first",
+                  totals == sorted(totals, reverse=True), str(totals))
+            check("card renders with five banks",
+                  chart.render_summary_png(with_subs).startswith(PNG_MAGIC))
+
             # --- publishing ---------------------------------------------
             photos: list[tuple[bytes, str]] = []
             texts: list[str] = []

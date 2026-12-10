@@ -93,14 +93,18 @@ A **Windows 98 style card** (1080×1500 PNG) with a short caption:
 
 - Income, month total and a segmented progress bar; `Livre` in green, or maroon
   when the month costs more than you earn
-- Composition: card purchases, installments, subscriptions, fixed bills
-- Open bill per card, with its statement period
+- Composition: card purchases, installments, subscriptions, fixed bills — biggest
+  first
+- **Every bank with activity**, biggest bill first: card purchases + installments
+  as the bill, plus subscriptions for banks that have no imported transactions
+  (Mercado Pago, PicPay, C6…). Each row shows its operation count.
 - Installments for the next six months
 - Reserva, when set in Overview
 - Status bar with freshness and the render time
 
-The income comes from Overview → Settings. If it is unset, the card still
-renders and says `Renda não definida`; percentages are omitted.
+The month appears in the title bar. The income comes from Overview → Settings;
+if it is unset, the card still renders and says `Renda não definida`, without
+percentages.
 
 `finance publish --text` sends the older text-only message instead.
 

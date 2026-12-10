@@ -27,6 +27,8 @@ TROUGH = (255, 255, 255)
 
 MONTHS_SHORT = ("jan", "fev", "mar", "abr", "mai", "jun",
                 "jul", "ago", "set", "out", "nov", "dez")
+MONTHS_FULL = ("janeiro", "fevereiro", "março", "abril", "maio", "junho",
+               "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
 
 _BOLD = (
     "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
@@ -112,7 +114,8 @@ def _progress(draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int],
         draw.rectangle((bx, iy0, bx + block, iy1), fill=NAVY)
 
 
-def _title_bar(draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int]) -> None:
+def _title_bar(draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int],
+               title: str = "Resumo financeiro") -> None:
     x0, y0, x1, y1 = box
     draw.rectangle(box, fill=NAVY)
     width = max(1, x1 - x0)
@@ -121,8 +124,8 @@ def _title_bar(draw: ImageDraw.ImageDraw, box: tuple[int, int, int, int]) -> Non
         colour = tuple(round(NAVY[i] + (NAVY_LIGHT[i] - NAVY[i]) * mix) for i in range(3))
         draw.line([(x0 + offset, y0), (x0 + offset, y1)], fill=colour)
 
-    draw.text((x0 + 18, y0 + (y1 - y0) // 2), "Resumo financeiro",
-              font=_font(_BOLD, 34), fill=WHITE, anchor="lm")
+    draw.text((x0 + 18, y0 + (y1 - y0) // 2), title,
+              font=_font(_BOLD, 30), fill=WHITE, anchor="lm")
 
     size = 38
     gap = 4
@@ -161,7 +164,13 @@ def render_summary_png(view: dict, now: datetime | None = None) -> bytes:
     window = (24, 24, CANVAS[0] - 24, CANVAS[1] - 24)
     draw.rectangle(window, fill=FACE)
     _bevel(draw, window, raised=True, width=3)
-    _title_bar(draw, (window[0], window[1], window[2], window[1] + 56))
+    try:
+        year, number = view["month"].split("-")
+        month_label = f"{MONTHS_FULL[int(number) - 1]} de {year}"
+    except (ValueError, IndexError, KeyError):
+        month_label = view.get("month", "")
+    _title_bar(draw, (window[0], window[1], window[2], window[1] + 56),
+               f"Resumo financeiro — {month_label}")
 
     left, right = window[0] + 20, window[2] - 20
     parts = view["components"]
@@ -198,14 +207,15 @@ def render_summary_png(view: dict, now: datetime | None = None) -> bytes:
                   font=_font(_BOLD, 22), fill=(64, 64, 64), anchor="lm")
 
     # --- composition ----------------------------------------------------
-    comp = (left, 372, right, 648)
+    comp = (left, 372, right, 640)
     _section(draw, comp, "COMPOSIÇÃO DO MÊS")
-    rows = (
+    rows = [
         ("Compras", parts["card_expenses_for_total"]),
         ("Parcelas", parts["installments"]["monthly_cents"]),
         ("Assinaturas", parts["subscriptions"]["monthly_cents"]),
         ("Fixos", parts["fixed"]["monthly_cents"]),
-    )
+    ]
+    rows.sort(key=lambda row: -row[1])
     y = 452
     for label, cents in rows:
         draw.text((left + 26, y), label, font=_font(_BOLD, 24),
@@ -216,33 +226,43 @@ def render_summary_png(view: dict, now: datetime | None = None) -> bytes:
                   fill=DARK, anchor="rm")
         y += 50
 
-    # --- open bills -----------------------------------------------------
-    bills = (left, 664, right, 844)
-    _section(draw, bills, "FATURAS EM ABERTO")
+    # --- banks with any activity ---------------------------------------
+    bills = (left, 656, right, 932)
+    _section(draw, bills, "BANCOS ATIVOS · FATURAS E ASSINATURAS")
     cards = [card for card in view["cards"]
-             if card["purchases_cents"] or card["installments_cents"]]
+             if card["total_cents"] or card.get("subscriptions_cents")]
     highest = max((card["total_cents"] for card in cards), default=0) or 1
-    y = 726
-    for card in cards[:2]:
-        draw.text((left + 26, y), card["bank"], font=_font(_BOLD, 24),
+    y = 714
+    for card in cards[:5]:
+        draw.text((left + 26, y), card["bank"], font=_font(_BOLD, 22),
                   fill=DARK, anchor="lm")
-        draw.text((left + 26, y + 26), card["period"], font=_font(_REGULAR, 16),
-                  fill=(80, 80, 80), anchor="lm")
-        _progress(draw, (left + 300, y - 11, right - 238, y + 11),
-                  card["total_cents"] / highest)
-        draw.text((right - 26, y), _money(card["total_cents"]),
-                  font=_font(_MONO, 24), fill=DARK, anchor="rm")
-        y += 62
+        note = [f"{card['count']} ops" if card["count"] else "sem compras"]
+        if card.get("subscriptions_cents"):
+            note.append(f"assin. {_money(card['subscriptions_cents'])}")
+        draw.text((left + 26, y + 20), " · ".join(note),
+                  font=_font(_REGULAR, 14), fill=(80, 80, 80), anchor="lm")
+        _progress(draw, (left + 300, y - 9, right - 238, y + 9),
+                  card["total_cents"] / highest if card["total_cents"] else 0)
+        if card["total_cents"]:
+            draw.text((right - 26, y), _money(card["total_cents"]),
+                      font=_font(_MONO, 22), fill=DARK, anchor="rm")
+        else:
+            draw.text((right - 26, y), "sem fatura",
+                      font=_font(_REGULAR, 16), fill=(80, 80, 80), anchor="rm")
+        y += 44
+    if len(cards) > 5:
+        draw.text((left + 26, y + 4), f"+{len(cards) - 5} outro(s) banco(s)",
+                  font=_font(_REGULAR, 14), fill=(80, 80, 80), anchor="lm")
     if not cards:
         draw.text((left + 26, y), "Sem faturas em aberto",
                   font=_font(_REGULAR, 22), fill=(80, 80, 80), anchor="lm")
 
     # --- next months ----------------------------------------------------
-    chart = (left, 860, right, 1290)
+    chart = (left, 948, right, 1290)
     _section(draw, chart, "PRÓXIMOS MESES (PARCELAS)")
     months = view.get("installment_months") or []
     base_y = chart[3] - 92
-    top_y = chart[1] + 116
+    top_y = chart[1] + 110
     highest = max((row["cents"] for row in months), default=0) or 1
     slot = (right - left - 52) / 6
     for index, row in enumerate(months[:6]):

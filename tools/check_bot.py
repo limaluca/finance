@@ -4,6 +4,7 @@ Temporary database, fake OCR and a fake Telegram client: no personal data and no
 network. Run with `tools/check_bot.py` (also part of `finance check`).
 """
 
+import json
 import sys
 import tempfile
 from datetime import date
@@ -66,6 +67,16 @@ class FakeIngest:
     def discard_batch(self, batch_id):
         self.discarded.append(batch_id)
         return True
+
+
+class AllDuplicateIngest(FakeIngest):
+    def batch_rows(self, batch_id):
+        return [
+            {"occurred_on": "2026-12-06", "merchant": "Mercado", "amount_cents": 1000,
+             "duplicate_kind": "exact"},
+            {"occurred_on": "2026-12-05", "merchant": "Mp *quiosqueatlan",
+             "amount_cents": 1100, "duplicate_kind": "likely"},
+        ]
 
 
 class FakeClient:
@@ -182,6 +193,39 @@ def run() -> int:
             again = ingest.batch_rows(second["batch_id"])
             check("the same purchase is flagged as a duplicate",
                   again and again[0].get("duplicate_kind") == "exact", str(again))
+            blocked = ingest.save_batch(second["batch_id"])
+            check("exact duplicates are not saved on confirm",
+                  blocked["saved"] == 0 and blocked["duplicates"] == 1,
+                  str(blocked))
+
+            # A truncated merchant name is "likely", not "exact", but the bot
+            # must still refuse to add a second copy.
+            db.insert_transactions([{
+                "occurred_on": "2026-12-07", "occurred_time": None,
+                "merchant": "Mp *quiosqueatlanosasco", "amount_cents": 1100,
+                "currency": "BRL", "category": "Snacks", "bank": "Itaú",
+                "is_subscription": False, "subscription_id": None,
+                "notes": None, "import_id": None, "raw_line": None,
+            }])
+            db.create_import(
+                filename="fuzzy.jpg", original_name="fuzzy.jpg", engine="fake",
+                raw_text="", parsed_json=json.dumps([{
+                    "occurred_on": "2026-12-07", "merchant": "Mp *quiosqueatlan",
+                    "amount_cents": 1100, "bank": "Itaú", "source_image": "fuzzy.jpg",
+                }]), batch_id="fuzzy", boxes_json="[]")
+            fuzzy = ingest.save_batch("fuzzy")
+            check("likely duplicates are skipped on confirm",
+                  fuzzy["saved"] == 0 and fuzzy["likely"] == 1, str(fuzzy))
+
+            text_all, counts_all = bot_mod.format_batch(
+                "x", 1, module=AllDuplicateIngest())
+            check("all-duplicate batches say nothing is new",
+                  counts_all["new"] == 0 and "Nada novo" in text_all,
+                  str(counts_all))
+            check("all-duplicate batches hide Salvar",
+                  bot_mod.confirmation_keyboard("x", can_save=False)
+                  == {"inline_keyboard": [[
+                      {"text": "Descartar", "callback_data": "discard:x"}]]})
 
             discarded = ingest.discard_batch(second["batch_id"])
             check("discard marks the batch", discarded

@@ -58,6 +58,8 @@ class Client:
             raise BotError(f"Telegram HTTP {exc.code}: {detail[:200]}") from None
         except urllib.error.URLError as exc:
             raise BotError(f"could not reach Telegram: {exc.reason}") from None
+        except (TimeoutError, OSError) as exc:
+            raise BotError(f"Telegram timed out: {exc}") from None
         if not body.get("ok"):
             raise BotError(f"Telegram said: {body.get('description', 'unknown error')}")
         return body.get("result", {})
@@ -67,7 +69,7 @@ class Client:
             "offset": offset,
             "timeout": timeout,
             "allowed_updates": ["message", "callback_query"],
-        }, timeout=timeout + 15) or []
+        }, timeout=timeout + 30) or []
 
     def download(self, file_id: str) -> tuple[bytes, str]:
         info = self.call("getFile", {"file_id": file_id})
@@ -80,6 +82,8 @@ class Client:
                 return response.read(), suffix
         except urllib.error.URLError as exc:
             raise BotError(f"could not download the image: {exc.reason}") from None
+        except (TimeoutError, OSError) as exc:
+            raise BotError(f"image download timed out: {exc}") from None
 
     def send(self, text: str, keyboard: dict | None = None) -> dict:
         payload = {
@@ -144,43 +148,60 @@ def _month_label(month: str | None) -> str:
         return str(month or "")
 
 
-def format_batch(batch_id: str, image_count: int, module=ingest) -> str:
-    rows = module.batch_rows(batch_id)
-    bill = module.batch_bill(batch_id)
+def duplicate_counts(rows: list[dict]) -> dict:
     exact = sum(1 for row in rows if row.get("duplicate_kind") == "exact")
     likely = sum(1 for row in rows if row.get("duplicate_kind") == "likely")
+    return {"total": len(rows), "exact": exact, "likely": likely,
+            "new": len(rows) - exact - likely}
+
+
+def format_batch(batch_id: str, image_count: int,
+                 module=ingest) -> tuple[str, dict]:
+    rows = module.batch_rows(batch_id)
+    bill = module.batch_bill(batch_id)
+    counts = duplicate_counts(rows)
 
     heading = (f"<b>Recebi {image_count} imagem(ns)</b> — "
-               f"{len(rows)} lançamento(s)")
+               f"{counts['total']} lançamento(s)")
     lines = []
     for row in rows[:15]:
+        kind = row.get("duplicate_kind")
+        marker = "=" if kind == "exact" else ("~" if kind == "likely" else "+")
         lines.append(
-            f"{_short_day(row.get('occurred_on', ''))}  "
-            f"{(row.get('merchant') or '')[:28]:<28}  "
+            f"{marker} {_short_day(row.get('occurred_on', ''))}  "
+            f"{(row.get('merchant') or '')[:26]:<26}  "
             f"{chart.money(int(row.get('amount_cents') or 0))}")
     if len(rows) > 15:
         lines.append(f"… e mais {len(rows) - 15}")
 
+    summary = (f"{counts['new']} novo(s) · {counts['exact']} já existe(m) · "
+               f"{counts['likely']} parecido(s)")
+
     parts = [heading]
     if lines:
         parts.append("<pre>" + _escape("\n".join(lines)) + "</pre>")
+        if counts["exact"] or counts["likely"]:
+            parts.append("<i>+ novo   = já existe   ~ parecido</i>")
     else:
         parts.append("Nenhuma compra reconhecida. O texto do OCR está no app.")
-    if exact:
-        parts.append(f"{exact} já existe(m) e será(ão) ignorado(s).")
-    elif likely:
-        parts.append(f"{likely} parecem duplicado(s); confira no app se salvar.")
+    parts.append(summary)
+    if counts["new"] == 0:
+        parts.append("<b>Nada novo para salvar.</b>")
     if bill:
         parts.append(_bill_text(bill))
-    parts.append("Confira e escolha:")
-    return "\n".join(parts)
+    parts.append("Confira e escolha:" if counts["new"] else "Descarte este lote:")
+    return "\n".join(parts), counts
 
 
-def confirmation_keyboard(batch_id: str) -> dict:
+def confirmation_keyboard(batch_id: str, can_save: bool = True) -> dict:
+    if not can_save:
+        return {"inline_keyboard": [[
+            {"text": "Descartar", "callback_data": f"discard:{batch_id}"},
+        ]]}
     return {"inline_keyboard": [[
         {"text": "Salvar", "callback_data": f"save:{batch_id}"},
         {"text": "Descartar", "callback_data": f"discard:{batch_id}"},
-    ]]}
+    ]]} 
 
 
 def help_text() -> str:
@@ -330,10 +351,12 @@ class IngestBot:
             self.client.send("Nada pôde ser lido. " + (detail or "Tente outra imagem."))
             return
 
-        text = format_batch(result["batch_id"], len(items), module=self.ingest)
+        text, counts = format_batch(result["batch_id"], len(items),
+                                    module=self.ingest)
         if failures:
             text += "\n\n" + "\n".join(_escape(f) for f in failures)
-        self.client.send(text, confirmation_keyboard(result["batch_id"]))
+        self.client.send(text, confirmation_keyboard(result["batch_id"],
+                                                     can_save=counts["new"] > 0))
 
     # --- buttons ------------------------------------------------------
 
@@ -359,9 +382,14 @@ class IngestBot:
                 return
             self.client.answer_callback(callback.get("id", ""), "Salvo.")
             self.client.remove_buttons(message)
-            notice = f"<b>Salvei {result.get('saved', 0)} lançamento(s).</b>"
+            saved_count = result.get("saved", 0)
+            notice = (f"<b>Salvei {saved_count} lançamento(s).</b>"
+                      if saved_count else "<b>Nada novo foi salvo.</b>")
             if result.get("duplicates"):
                 notice += f"\n{result['duplicates']} duplicado(s) ignorado(s)."
+            if result.get("likely"):
+                notice += (f"\n{result['likely']} parecido(s) ignorado(s). "
+                           "Se algum for novo, adicione no app.")
             if result.get("incomplete"):
                 notice += f"\n{result['incomplete']} linha(s) incompleta(s)."
             if result.get("bill"):

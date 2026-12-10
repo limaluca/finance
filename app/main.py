@@ -757,8 +757,8 @@ async def save_batch(request: Request, batch_id: str):
     for key in order:
         group = groups[key]
         matches = index.cover(
-            [(r["occurred_on"], r["merchant"], r["amount_cents"], "confirmed")
-             for r in group])
+            [(r["occurred_on"], r["merchant"], r["amount_cents"], "confirmed",
+              r["bank"]) for r in group])
         for row, match in zip(group, matches):
             if match is not None and match.is_blocking:
                 skipped_duplicate += 1

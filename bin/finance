@@ -566,10 +566,27 @@ cmd_bot () {
 PLIST
 
             launchctl bootout "$BOT_DOMAIN/$BOT_LABEL" 2>/dev/null || true
+            for _ in $(seq 1 20); do
+                launchctl print "$BOT_DOMAIN/$BOT_LABEL" >/dev/null 2>&1 || break
+                sleep 0.25
+            done
             launchctl enable "$BOT_DOMAIN/$BOT_LABEL" 2>/dev/null || true
-            if ! launchctl bootstrap "$BOT_DOMAIN" "$BOT_PLIST" 2>/dev/null; then
-                launchctl load -w "$BOT_PLIST" \
-                    || die "could not load $BOT_PLIST"
+            started=0
+            for _ in $(seq 1 5); do
+                if launchctl bootstrap "$BOT_DOMAIN" "$BOT_PLIST" 2>/dev/null; then
+                    started=1
+                    break
+                fi
+                sleep 1
+            done
+            if [ "$started" -eq 0 ]; then
+                launchctl load -w "$BOT_PLIST" 2>/dev/null || true
+            fi
+            sleep 1
+            if ! launchctl print "$BOT_DOMAIN/$BOT_LABEL" >/dev/null 2>&1; then
+                say "The bot did not start. Last lines of $BOT_LOG:"
+                tail -n 20 "$BOT_LOG" 2>/dev/null || true
+                return 1
             fi
             say "Telegram ingest bot started (log: $BOT_LOG)."
             say "It takes over from any webhook and polls while the Mac is awake."
@@ -577,6 +594,10 @@ PLIST
         stop|uninstall)
             launchctl bootout "$BOT_DOMAIN/$BOT_LABEL" 2>/dev/null || true
             launchctl remove "$BOT_LABEL" 2>/dev/null || true
+            for _ in $(seq 1 20); do
+                launchctl print "$BOT_DOMAIN/$BOT_LABEL" >/dev/null 2>&1 || break
+                sleep 0.25
+            done
             rm -f "$BOT_PLIST" "$BOT_PID_FILE"
             say "Telegram ingest bot stopped."
             ;;

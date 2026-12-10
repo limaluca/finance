@@ -177,6 +177,7 @@ def save_batch(batch_id: str) -> dict:
     index = db.duplicate_index()
     prepared: list[dict] = []
     skipped_duplicate = 0
+    skipped_likely = 0
     skipped_incomplete = 0
 
     for record in records:
@@ -220,11 +221,17 @@ def save_batch(batch_id: str) -> dict:
     for key in order:
         group = groups[key]
         matches = index.cover(
-            [(r["occurred_on"], r["merchant"], r["amount_cents"], "confirmed")
-             for r in group])
+            [(r["occurred_on"], r["merchant"], r["amount_cents"], "confirmed",
+              r["bank"]) for r in group])
         for row, match in zip(group, matches):
-            if match is not None and match.is_blocking:
+            if match is not None and match.kind == dedupe.EXACT:
                 skipped_duplicate += 1
+                continue
+            # "Likely" means same date and amount with an OCR-variant name (a
+            # truncated merchant, for example). The bot has no per-row override,
+            # so it skips those too instead of silently adding a duplicate.
+            if match is not None and match.kind == dedupe.LIKELY:
+                skipped_likely += 1
                 continue
             row.pop("date_source", None)
             rows.append(row)
@@ -234,7 +241,8 @@ def save_batch(batch_id: str) -> dict:
                    for record in records)
     db.set_batch_status(batch_id, "saved" if saved or has_bill else "discarded")
     return {"saved": saved, "duplicates": skipped_duplicate,
-            "incomplete": skipped_incomplete, "bill": batch_bill(batch_id)}
+            "likely": skipped_likely, "incomplete": skipped_incomplete,
+            "bill": batch_bill(batch_id)}
 
 
 def discard_batch(batch_id: str) -> bool:

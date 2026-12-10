@@ -53,6 +53,10 @@ Notes:
 - For the sharpest OCR, send the screenshot as a **file** (paperclip → File),
   not as a photo; Telegram compresses photos.
 - Albums become one batch with one pair of buttons.
+- Each row is marked `+` (new), `=` (already in the system) or `~` (OCR-variant
+  of an existing purchase). Both `=` and `~` are skipped on save; if a `~` is
+  genuinely a different purchase, add it in the app.
+- When nothing is new, the **Salvar** button is hidden and only Descartar shows.
 - Editing a row still happens in the app: the bot only confirms the batch.
 - The Mac must be awake; queued images are processed when it reconnects.
 

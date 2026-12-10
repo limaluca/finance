@@ -115,7 +115,8 @@ def month_view(month: str | None = None, today: date | None = None) -> dict:
             "installments_cents": installments_cents,
             "subscriptions_cents": subscriptions_cents,
             "total_cents": purchases + installments_cents,
-            "count": sum(1 for tx in rows if tx["amount_cents"] > 0),
+            "count": sum(1 for tx in rows
+                         if tx["amount_cents"] > 0 and not tx["is_subscription"]),
         })
     # Biggest bill first, then the biggest subscription-only bank.
     cards.sort(key=lambda card: (-card["total_cents"],
@@ -145,7 +146,11 @@ def month_view(month: str | None = None, today: date | None = None) -> dict:
         installment_months.append({
             "month": ahead,
             "cents": ahead_totals["monthly_cents"],
+            # What is still owed after that month's bill is paid.
+            "pending_cents": ahead_totals["pending_cents"],
         })
+    installments_pending_cents = commitments.installment_totals(
+        installment_rows, month)["pending_cents"]
 
     income_cents = _setting_cents(INCOME_KEY)
     savings_cents = _setting_cents(SAVINGS_KEY)
@@ -173,6 +178,7 @@ def month_view(month: str | None = None, today: date | None = None) -> dict:
         "savings_cents": savings_cents,
         "free_cents": free_cents,
         "installment_months": installment_months,
+        "installments_pending_cents": installments_pending_cents,
         "next_month_installments_cents": next_installments["monthly_cents"],
         "next_month_installments_count": next_installments["due_count"],
         "top_categories": top_categories,

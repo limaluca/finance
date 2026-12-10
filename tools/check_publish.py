@@ -81,6 +81,10 @@ def run() -> int:
                   view["top_categories"][0]["category"] == "Groceries")
             check("six upcoming months are provided",
                   len(view["installment_months"]) == 6)
+            check("upcoming months carry the remaining balance",
+                  all("pending_cents" in row
+                      for row in view["installment_months"])
+                  and view["installments_pending_cents"] >= 0)
             check("income is unset by default", view["income_cents"] is None)
 
             text = snapshot.render_text(view)

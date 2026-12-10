@@ -309,72 +309,88 @@ def render_terminal(view: dict, now: datetime) -> bytes:
     pct = _pct(view)
 
     y = 48
-    draw.text((left, y), "lucas@finance:~$ summary --month "
-              f"{view['month']}", font=mono(22), fill=dim, anchor="lm")
-    y += 44
+    draw.text((left, y), f"LUCAS@FINANCE:~$ SUMMARY --MONTH {view['month']}",
+              font=mono(20), fill=dim, anchor="lm")
+    y += 40
     draw.line([(left, y), (right, y)], fill=dim, width=2)
-    y += 34
+    y += 36
     draw.text((left, y), f"RESUMO // {_month_label(view).upper()}",
-              font=mono(26), fill=green, anchor="lm")
+              font=mono(28), fill=green, anchor="lm")
     y += 62
-    draw.text((left, y), "TOTAL DO MES", font=mono(22), fill=dim, anchor="lm")
-    draw.text((right, y), _money(total), font=mono(44), fill=green, anchor="rm")
-    y += 58
+    draw.text((left, y), "TOTAL DO MES", font=mono(20), fill=dim, anchor="lm")
+    draw.text((right, y), _money(total), font=mono(46), fill=green, anchor="rm")
+    y += 60
     if pct is None:
-        draw.text((left, y), "RENDA NAO DEFINIDA", font=mono(20), fill=amber, anchor="lm")
+        draw.text((left, y), "RENDA NAO DEFINIDA", font=mono(20), fill=amber,
+                  anchor="lm")
     else:
-        draw.text((left, y), f"COMPROMETIDO {pct:>3}%", font=mono(22), fill=green, anchor="lm")
-        draw.text((right, y), _bar_text(pct / 100, 22), font=mono(22), fill=green, anchor="rm")
-    y += 50
+        draw.text((left, y), f"COMPROMETIDO {pct:>3}%", font=mono(22),
+                  fill=green, anchor="lm")
+        draw.text((right, y), _bar_text(pct / 100, 22), font=mono(22),
+                  fill=green, anchor="rm")
+    y += 44
     draw.line([(left, y), (right, y)], fill=dim, width=1)
-    y += 38
+    y += 40
 
     draw.text((left, y), ">> COMPOSICAO", font=mono(22), fill=amber, anchor="lm")
-    y += 40
+    y += 42
     for label, cents in _composition(view):
         share = (cents / total) if total else 0
-        draw.text((left, y), f"{label.lower():<12}", font=mono(22), fill=green, anchor="lm")
-        draw.text((left + 300, y), _bar_text(share, 14), font=mono(20), fill=dim, anchor="lm")
-        draw.text((right, y), _money(cents), font=mono(22), fill=green, anchor="rm")
-        y += 37
-
-    y += 16
-    draw.line([(left, y), (right, y)], fill=dim, width=1)
-    y += 34
-    draw.text((left, y), ">> BANCOS ATIVOS", font=mono(22), fill=amber, anchor="lm")
-    y += 40
-    for card in _banks(view)[:5]:
-        draw.text((left, y), f"{card['bank'].lower():<14}", font=mono(22), fill=green, anchor="lm")
-        extra = f"{card['count']} ops"
-        if card.get("subscriptions_cents"):
-            extra += f" + assin {_money(card['subscriptions_cents'])}"
-        draw.text((left + 330, y), extra, font=mono(17), fill=dim, anchor="lm")
-        value = _money(card["total_cents"]) if card["total_cents"] else "sem fatura"
-        draw.text((right, y), value, font=mono(22), fill=green, anchor="rm")
-        y += 36
+        draw.text((left, y), label.upper(), font=mono(21), fill=green, anchor="lm")
+        draw.text((left + 300, y), _bar_text(share, 16), font=mono(19),
+                  fill=dim, anchor="lm")
+        draw.text((right, y), _money(cents), font=mono(21), fill=green, anchor="rm")
+        y += 38
 
     y += 14
     draw.line([(left, y), (right, y)], fill=dim, width=1)
-    y += 34
+    y += 38
+    draw.text((left, y), ">> BANCOS", font=mono(22), fill=amber, anchor="lm")
+    y += 40
+    for card in _banks(view)[:5]:
+        draw.text((left, y), card["bank"].upper(), font=mono(21), fill=green,
+                  anchor="lm")
+        extra = []
+        if card["count"]:
+            extra.append(f"{card['count']} OPS")
+        if card.get("subscriptions_cents"):
+            extra.append(f"ASSIN {_money(card['subscriptions_cents'])}")
+        if extra:
+            draw.text((left + 330, y), " + ".join(extra), font=mono(16),
+                      fill=dim, anchor="lm")
+        value = _money(card["total_cents"]) if card["total_cents"] else "SEM FATURA"
+        draw.text((right, y), value, font=mono(21), fill=green, anchor="rm")
+        y += 36
+
+    y += 12
+    draw.line([(left, y), (right, y)], fill=dim, width=1)
+    y += 36
     draw.text((left, y), ">> PROXIMOS MESES", font=mono(22), fill=amber, anchor="lm")
-    y += 46
+    y += 42
     months = view.get("installment_months") or []
     highest = max((row["cents"] for row in months), default=0) or 1
-    slot = (right - left) / 6
-    for index, row in enumerate(months[:6]):
-        centre = left + slot * index + slot / 2
-        name = MONTHS_SHORT[int(row["month"][5:]) - 1]
-        draw.text((centre, y), name, font=mono(20), fill=dim, anchor="mm")
-        height = int(round(row["cents"] / highest * 150))
-        draw.rectangle((centre - 26, y + 34 + (150 - height),
-                        centre + 26, y + 184), fill=green)
-        draw.text((centre, y + 202), _compact(row["cents"]), font=mono(16),
-                  fill=dim, anchor="mm")
+    for row in months[:6]:
+        name = MONTHS_SHORT[int(row["month"][5:]) - 1].upper()
+        draw.text((left, y), name, font=mono(20), fill=green, anchor="lm")
+        draw.text((left + 92, y), _bar_text(row["cents"] / highest, 16),
+                  font=mono(18), fill=dim, anchor="lm")
+        draw.text((left + 700, y), _money(row["cents"]), font=mono(19),
+                  fill=green, anchor="rm")
+        draw.text((right, y), f"RESTA {_money(row.get('pending_cents', 0))}",
+                  font=mono(17), fill=dim, anchor="rm")
+        y += 42
+
+    y += 10
+    draw.text((left, y), "AINDA A PAGAR", font=mono(18), fill=amber, anchor="lm")
+    draw.text((right, y), _money(view.get("installments_pending_cents", 0)),
+              font=mono(22), fill=green, anchor="rm")
 
     y = CANVAS[1] - 86
-    draw.text((left, y), f"{_freshness(view)}", font=mono(17), fill=dim, anchor="lm")
-    draw.text((right, y), now.strftime("%Y-%m-%d %H:%M"), font=mono(17), fill=dim, anchor="rm")
-    draw.text((left, y + 30), "lucas@finance:~$ ", font=mono(18), fill=dim, anchor="lm")
+    draw.text((left, y), _freshness(view), font=mono(17), fill=dim, anchor="lm")
+    draw.text((right, y), now.strftime("%Y-%m-%d %H:%M"), font=mono(17),
+              fill=dim, anchor="rm")
+    draw.text((left, y + 30), "LUCAS@FINANCE:~$ ", font=mono(18), fill=dim,
+              anchor="lm")
     draw.rectangle((left + 196, y + 20, left + 208, y + 40), fill=green)
     return _png(image)
 

@@ -13,6 +13,7 @@
 #   finance check      test the screenshot parsers and merchant name rules
 #   finance reparse    re-read stored imports after a parser change
 #   finance publish    send the monthly summary to Telegram
+#   finance previews   render every card style and open the folder
 #   finance schedule start [HH:MM]|stop|run|status
 #                      send the summary automatically once a day
 #   finance telegram-id
@@ -557,6 +558,9 @@ print(f'wrote {len(rows)} transaction(s) to {target}')
     check)      ensure_venv; cd "$ROOT" && "$PYTHON" tools/check_parsers.py \
                     && "$PYTHON" tools/check_publish.py ;;
     publish)    shift; ensure_venv; cd "$ROOT" && "$PYTHON" tools/publish.py "$@" ;;
+    previews)   shift; ensure_venv
+                cd "$ROOT" && "$PYTHON" tools/preview_styles.py "$@" >/dev/null \
+                    && open "$ROOT/data/previews" ;;
     telegram-id) shift; ensure_venv; cd "$ROOT" && "$PYTHON" tools/telegram_id.py "$@" ;;
     reparse)    shift; ensure_venv
                 cd "$ROOT" && "$PYTHON" tools/reparse_imports.py "$@" ;;

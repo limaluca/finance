@@ -18,6 +18,8 @@
 #                      send the summary automatically once a day
 #   finance telegram-id
 #                      check the bot setup and print your chat id
+#   finance webhook status|set|delete
+#                      point Telegram at the always-on Worker
 #   finance autocommit start|stop|status|once
 #                      commit and push automatically after edits settle
 #   finance shell      open a Python shell with the app importable
@@ -562,6 +564,7 @@ print(f'wrote {len(rows)} transaction(s) to {target}')
                 cd "$ROOT" && "$PYTHON" tools/preview_styles.py "$@" >/dev/null \
                     && open "$ROOT/data/previews" ;;
     telegram-id) shift; ensure_venv; cd "$ROOT" && "$PYTHON" tools/telegram_id.py "$@" ;;
+    webhook)    shift; ensure_venv; cd "$ROOT" && "$PYTHON" tools/set_webhook.py "$@" ;;
     reparse)    shift; ensure_venv
                 cd "$ROOT" && "$PYTHON" tools/reparse_imports.py "$@" ;;
     shell)      ensure_venv; cd "$ROOT" && "$PYTHON" ;;

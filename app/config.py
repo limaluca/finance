@@ -59,6 +59,12 @@ ALLOWED_IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp", "image/heic", "i
 # dashboard or receipt. See `app/cardstyles.py`.
 CARD_STYLE = os.environ.get("FINANCE_CARD_STYLE", "win98").strip().lower()
 
+# Always-on Telegram answers: a Cloudflare Worker reads the last snapshot.
+# Leave blank to keep everything local; publishing then simply skips the upload.
+WORKER_URL = os.environ.get("WORKER_URL", "").strip().rstrip("/")
+WORKER_TOKEN = os.environ.get("WORKER_TOKEN", "").strip()
+TELEGRAM_WEBHOOK_SECRET = os.environ.get("TELEGRAM_WEBHOOK_SECRET", "").strip()
+
 # One-way publishing of the summary to a private Telegram chat. The token acts
 # like a password: keep it in the gitignored .env, never in code.
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()

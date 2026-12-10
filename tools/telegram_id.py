@@ -83,7 +83,8 @@ def main() -> int:
             call(token, "deleteWebhook", drop_pending_updates="false")
             print("Webhook removed. Try again.")
         else:
-            print("That blocks getUpdates. Re-run with --delete-webhook.")
+            print("That blocks getUpdates. Re-run with --delete-webhook")
+            print("(only if you are NOT using the always-on Worker).")
             print()
 
     try:

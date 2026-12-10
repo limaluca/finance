@@ -37,6 +37,29 @@ It uses a macOS LaunchAgent, so it survives reboots. If the Mac is asleep at the
 set time, macOS runs the job when it wakes. It always sends, because its job is
 to report how stale the numbers are.
 
+## Answering commands (always-on)
+
+By default the bot is send-only. To ask it for numbers and get an answer with the
+Mac closed, deploy the small Worker in [`cloudflare/`](../cloudflare/README.md):
+
+| Command | Answer |
+|---|---|
+| `/resumo` | month total, committed %, banks, still to pay |
+| `/grafico` | the card image |
+| `/parcelas` | next six months with the balance after each |
+| `/fatura` | every active bank |
+| `/fatura itau` | one bank |
+
+The Mac uploads a snapshot on every publish (`WORKER_URL` + `WORKER_TOKEN` in
+`.env`), and the Worker answers from Cloudflare KV. No database, screenshots or
+merchant names leave the machine.
+
+```sh
+finance webhook set      # point Telegram at the Worker
+finance webhook status
+finance webhook delete   # back to send-only
+```
+
 
 ## Setup once
 

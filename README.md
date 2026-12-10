@@ -110,6 +110,7 @@ terminal with `bin/finance`.
 | `finance publish` | Send the Windows 98 summary card to Telegram (`--dry-run`, `--text` to preview or send text) |
 | `finance schedule start [HH:MM]` / `stop` / `run` / `status` | Send the summary automatically once a day |
 | `finance telegram-id` | Check the bot setup and print your chat id |
+| `finance webhook status` / `set` / `delete` | Point Telegram at the always-on Worker |
 | `finance autocommit start` / `stop` / `status` | Commit and push automatically after edits settle |
 | `finance shell` | Python shell with the app importable |
 

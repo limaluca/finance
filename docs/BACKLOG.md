@@ -29,25 +29,18 @@ Captured from the app review on 2026-12-09. Ordered by importance.
   "exact" duplicate and is blocked. Consider a way to override for genuinely
   repeated identical purchases.
 
-## Planned
+## Built, awaiting deployment
 
-- **Telegram always-on answers (phase 3).** The bot only publishes today; it
-  never replies. To answer `/resumo`, `/grafico` and `/fatura` with the Mac
-  closed, the snapshot has to live off the machine and something must receive
-  Telegram's webhook:
-  - `finance publish --upload` stores `summary.json` and `resumo.png` in
-    Cloudflare KV through an authenticated `POST /publish`.
-  - A Worker exposes `POST /tg/<secret>` as the Telegram webhook and answers the
-    commands from KV; `/grafico` re-sends the stored PNG.
-  - Config: `WORKER_URL`, `WORKER_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, kept in
-    `.env` and never committed.
-  - Reject any chat id other than `TELEGRAM_CHAT_ID`, so the endpoint cannot leak
-    figures to a stranger who finds the URL.
-  - Cloudflare's free tier (100k requests/day) is far above this use.
-  - Degradation is graceful: if the Worker is down, the last published message
-    is still readable in the chat.
+- **Telegram always-on answers.** Code and guide live in `cloudflare/`
+  (`worker.js`, `wrangler.toml`, `README.md`). The Mac uploads a numbers-only
+  snapshot to KV on every publish; the Worker answers `/resumo`, `/grafico`,
+  `/parcelas` and `/fatura` with the laptop closed. Deployment needs a
+  Cloudflare account and `finance webhook set`. Until then the bot is send-only
+  and those commands are silent.
+  - Guard: `/publish` needs the bearer token; `/tg` needs Telegram's secret
+    header; only `TELEGRAM_CHAT_ID` receives answers.
   - Acceptance: with the Mac asleep, `/grafico` returns the last card and
-    `/resumo` the last text, both within two seconds.
+    `/resumo` the last totals, both within two seconds.
 
 ## Low
 

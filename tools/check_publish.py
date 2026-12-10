@@ -7,6 +7,7 @@ personal finance database and never talks to Telegram.
 """
 
 import io
+import json
 import sys
 import tempfile
 from datetime import date
@@ -16,7 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from PIL import Image  # noqa: E402
 
-from app import cardstyles, chart, config, db, reporting, snapshot, telegram  # noqa: E402
+from app import (cardstyles, chart, cloud, config, db, reporting,  # noqa: E402
+                 snapshot, telegram)
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
@@ -36,7 +38,10 @@ def run() -> int:
     old_db_path = config.DB_PATH
     old_token = config.TELEGRAM_BOT_TOKEN
     old_chat = config.TELEGRAM_CHAT_ID
+    old_worker_url = config.WORKER_URL
+    old_worker_token = config.WORKER_TOKEN
     try:
+        config.WORKER_URL, config.WORKER_TOKEN = "", ""
         with tempfile.TemporaryDirectory(prefix="finance-publish-") as temp:
             config.DB_PATH = Path(temp) / "publish.db"
             db.init_db()
@@ -187,6 +192,44 @@ def run() -> int:
             check("last send time is stored",
                   bool(db.get_setting(telegram.LAST_SENT_KEY)))
 
+            # --- the always-on Worker snapshot ----------------------------
+            check("Telegram photo id is read from the last photo",
+                  telegram._photo_file_id(
+                      {"photo": [{"file_id": "small"}, {"file_id": "big"}]}) == "big")
+            payload = cloud.build_payload(rich, photo_file_id="FILE123")
+            encoded = json.dumps(payload)
+            check("snapshot never carries the income",
+                  "income" not in encoded.lower())
+            check("snapshot carries the month total",
+                  payload["total_cents"] == rich["components"]["monthly_total"])
+            check("snapshot carries the card file id",
+                  payload["photo_file_id"] == "FILE123")
+            check("snapshot lists every active bank",
+                  len(payload["cards"]) == len(cardstyles._banks(rich)))
+            check("snapshot months carry the balance",
+                  all("pending_cents" in row for row in payload["months"]))
+
+            old_url, old_worker = config.WORKER_URL, config.WORKER_TOKEN
+            config.WORKER_URL, config.WORKER_TOKEN = "https://worker.test", "secret"
+            seen: dict = {}
+
+            def fake_upload(url, headers, body):
+                seen.update(url=url, headers=headers, body=json.loads(body))
+
+            cloud.upload(rich, "FILE123", transport=fake_upload)
+            check("upload posts to /publish",
+                  seen.get("url") == "https://worker.test/publish", str(seen.get("url")))
+            check("upload sends the bearer token",
+                  seen.get("headers", {}).get("Authorization") == "Bearer secret")
+            check("upload body matches the snapshot",
+                  seen.get("body", {}).get("month") == rich["month"])
+            config.WORKER_URL, config.WORKER_TOKEN = old_url, old_worker
+            config.WORKER_URL, config.WORKER_TOKEN = "", ""
+            check("upload is inert without a worker",
+                  cloud.configured() is False
+                  and cloud.upload(rich)["uploaded"] is False)
+            config.WORKER_URL, config.WORKER_TOKEN = old_url, old_worker
+
             config.TELEGRAM_BOT_TOKEN = ""
             try:
                 telegram.send_message("x")
@@ -214,6 +257,8 @@ def run() -> int:
         config.DB_PATH = old_db_path
         config.TELEGRAM_BOT_TOKEN = old_token
         config.TELEGRAM_CHAT_ID = old_chat
+        config.WORKER_URL = old_worker_url
+        config.WORKER_TOKEN = old_worker_token
 
     print(f"\nTelegram summary checks: {checks - failures}/{checks} passed")
     return failures

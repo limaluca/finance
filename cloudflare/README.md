@@ -1,0 +1,102 @@
+# Always-on Telegram answers (Cloudflare Worker)
+
+The Worker answers `/resumo`, `/grafico`, `/parcelas` and `/fatura` from the last
+snapshot your Mac uploaded, so the laptop can be asleep.
+
+It stores **numbers only**: totals, bank bills, the six-month list, and
+Telegram's `file_id` for the card. No database, no screenshots, no merchant list.
+Only your chat id gets answers.
+
+## Option A — Cloudflare dashboard (no Node needed)
+
+1. **Create the KV namespace.** Dashboard → **Storage & Databases → KV** →
+   *Create namespace* → name it `finance-snapshot`.
+2. **Create the Worker.** **Workers & Pages → Create → Worker**, name it
+   `finance-bot`, deploy the default, then **Edit code**.
+3. Paste the whole of [`worker.js`](worker.js), replacing the template.
+4. **Bind the KV.** Worker → **Settings → Bindings → Add → KV namespace**:
+   - Variable name: `SNAPSHOT`
+   - Namespace: `finance-snapshot`
+5. **Add secrets** (Settings → Variables and Secrets, type *Secret*):
+
+   | Name | Value |
+   |---|---|
+   | `PUBLISH_TOKEN` | a long random string, e.g. `openssl rand -hex 32` |
+   | `TELEGRAM_BOT_TOKEN` | the BotFather token |
+   | `TELEGRAM_WEBHOOK_SECRET` | another long random string |
+   | `TELEGRAM_CHAT_ID` | `272729404` |
+
+6. **Deploy**, then copy the URL, e.g.
+   `https://finance-bot.your-name.workers.dev`.
+7. Visit `https://finance-bot.your-name.workers.dev/health` — it should say
+   `{"ok":true}`.
+
+## Option B — wrangler (Node 18+)
+
+```sh
+cd cloudflare
+npx wrangler login
+npx wrangler kv namespace create SNAPSHOT      # copy the id into wrangler.toml
+npx wrangler secret put PUBLISH_TOKEN
+npx wrangler secret put TELEGRAM_BOT_TOKEN
+npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
+npx wrangler secret put TELEGRAM_CHAT_ID
+npx wrangler deploy
+```
+
+## Connect the Mac
+
+Add to `.env`:
+
+```
+WORKER_URL=https://finance-bot.your-name.workers.dev
+WORKER_TOKEN=<the same value as PUBLISH_TOKEN>
+TELEGRAM_WEBHOOK_SECRET=<the same value as TELEGRAM_WEBHOOK_SECRET>
+```
+
+Then register the webhook and publish once:
+
+```sh
+finance restart
+finance webhook set        # points Telegram at the Worker
+finance publish --force    # sends the card and uploads the snapshot
+```
+
+Check it:
+
+```sh
+finance webhook status
+```
+
+Then type `/resumo` in the bot chat. It should answer within a second — with the
+Mac awake or asleep.
+
+## Commands
+
+| Command | Answer |
+|---|---|
+| `/resumo` | month total, committed %, banks, still to pay |
+| `/grafico` | the card image |
+| `/parcelas` | next six months with the balance after each |
+| `/fatura` | all banks |
+| `/fatura itau` | one bank |
+
+## Safety notes
+
+- `/publish` requires the bearer token; bodies over 64 KB are rejected.
+- `/tg` requires Telegram's `X-Telegram-Bot-Api-Secret-Token` header.
+- Any chat other than `TELEGRAM_CHAT_ID` gets silence.
+- To stop the always-on answers, run `finance webhook delete`; publishing to the
+  chat keeps working.
+- KV and the Worker are on Cloudflare's free tier (100k requests/day), far above
+  this use.
+
+## Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `finance webhook set` says 403 | `WORKER_URL` wrong, or the Worker is not deployed |
+| `/resumo` says "sem dados" | `finance publish --force` with `WORKER_URL` + `WORKER_TOKEN` in `.env`, then `finance restart` |
+| `/grafico` cannot find the photo | The card message was deleted; run `finance publish --force` |
+| Nothing answers | `finance webhook status`; check the Worker logs in the dashboard |
+| `worker rejected the snapshot (401)` | `WORKER_TOKEN` differs from `PUBLISH_TOKEN` |

@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from PIL import Image  # noqa: E402
 
-from app import chart, config, db, reporting, snapshot, telegram  # noqa: E402
+from app import cardstyles, chart, config, db, reporting, snapshot, telegram  # noqa: E402
 
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
@@ -96,10 +96,19 @@ def run() -> int:
             png = chart.render_summary_png(view)
             check("card is a PNG", png.startswith(PNG_MAGIC))
             card = Image.open(io.BytesIO(png))
-            check("card is portrait 1080x1500", card.size == (1080, 1500),
+            check("card is portrait 1080x1440", card.size == (1080, 1440),
                   str(card.size))
             check("card is phone-sized", len(png) < 5 * 1024 * 1024,
                   str(len(png)))
+            for style in cardstyles.STYLES:
+                try:
+                    data = chart.render_summary_png(view, style=style)
+                except Exception as exc:  # noqa: BLE001 - reported below
+                    check(f"{style} renders", False, str(exc))
+                    continue
+                check(f"{style} renders",
+                      data.startswith(PNG_MAGIC)
+                      and len(data) < 5 * 1024 * 1024)
             caption = chart.caption_for(view)
             check("caption fits Telegram", len(caption) <= telegram.MAX_CAPTION,
                   str(len(caption)))
@@ -118,8 +127,12 @@ def run() -> int:
 
             db.set_setting(reporting.INCOME_KEY, "500000")  # R$ 5.000,00
             rich = reporting.month_view(month, today)
-            check("caption shows free money when income is set",
-                  "Livre" in chart.caption_for(rich))
+            rich_caption = chart.caption_for(rich)
+            check("caption shows the committed share, not income",
+                  "% comprometido" in rich_caption
+                  and "5.000,00" not in rich_caption, rich_caption)
+            check("committed percentage is computed from income",
+                  cardstyles._pct(rich) == 6, str(cardstyles._pct(rich)))
 
             # A bank with only a subscription must still appear on the card.
             db.create_subscription("Outro banco", 5000, "C6")

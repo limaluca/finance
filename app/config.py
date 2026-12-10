@@ -55,6 +55,10 @@ CURRENCY_SYMBOLS = {"BRL": "R$", "USD": "$", "EUR": "€", "GBP": "£"}
 MAX_UPLOAD_BYTES = int(os.environ.get("FINANCE_MAX_UPLOAD_BYTES", 20 * 1024 * 1024))
 ALLOWED_IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp", "image/heic", "image/heif"}
 
+# Visual style of the Telegram summary card: win98, terminal, editorial,
+# dashboard or receipt. See `app/cardstyles.py`.
+CARD_STYLE = os.environ.get("FINANCE_CARD_STYLE", "win98").strip().lower()
+
 # One-way publishing of the summary to a private Telegram chat. The token acts
 # like a password: keep it in the gitignored .env, never in code.
 TELEGRAM_BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()

@@ -91,8 +91,8 @@ finance publish             # sends it
 
 A **Windows 98 style card** (1080×1500 PNG) with a short caption:
 
-- Income, month total and a segmented progress bar; `Livre` in green, or maroon
-  when the month costs more than you earn
+- Income, month total and a segmented progress bar showing the share of income
+  the month commits (`59% comprometido`). The income **value** is never drawn.
 - Composition: card purchases, installments, subscriptions, fixed bills — biggest
   first
 - **Every bank with activity**, biggest bill first: card purchases + installments
@@ -102,9 +102,35 @@ A **Windows 98 style card** (1080×1500 PNG) with a short caption:
 - Reserva, when set in Overview
 - Status bar with freshness and the render time
 
-The month appears in the title bar. The income comes from Overview → Settings;
-if it is unset, the card still renders and says `Renda não definida`, without
-percentages.
+The month appears in the title bar. Income is **never printed**: it is only used
+to compute `59% comprometido`, because the amount is private. If income is unset,
+the card says so and skips the percentage. All five styles follow that rule.
+
+## Card styles
+
+Five looks over the same numbers:
+
+| Style | Mood |
+|---|---|
+| `win98` | gray window, bevels, segmented bars (default) |
+| `terminal` | green phosphor monospace, ASCII bars |
+| `editorial` | off-white Swiss layout, serif month, thin rules |
+| `dashboard` | dark cards, donut for the committed share |
+| `receipt` | cream thermal receipt with dot leaders and a barcode |
+
+See them side by side:
+
+```sh
+tools/preview_styles.py        # writes data/previews/ + contact-sheet.png
+```
+
+Switch the default in `.env`:
+
+```
+FINANCE_CARD_STYLE=dashboard
+```
+
+Or per send: `finance publish --style receipt --dry-run`.
 
 `finance publish --text` sends the older text-only message instead.
 

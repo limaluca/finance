@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import chart, config, snapshot, telegram  # noqa: E402
+from app import cardstyles, chart, config, snapshot, telegram  # noqa: E402
 
 
 def main() -> int:
@@ -28,6 +28,8 @@ def main() -> int:
                         help="send even when the summary is unchanged")
     parser.add_argument("--text", action="store_true",
                         help="send the plain text message instead of the image")
+    parser.add_argument("--style", choices=cardstyles.STYLES,
+                        help="card style (default: FINANCE_CARD_STYLE or win98)")
     parser.add_argument("--month", metavar="YYYY-MM",
                         help="calendar month to summarise (default: this month)")
     args = parser.parse_args()
@@ -38,14 +40,15 @@ def main() -> int:
         return 2
 
     image = not args.text
+    style = args.style or config.CARD_STYLE or chart.DEFAULT_STYLE
     if args.dry_run:
         view = snapshot.build_view(args.month)
         if image:
-            png = chart.render_summary_png(view)
+            png = chart.render_summary_png(view, style=style)
             target = config.DATA_DIR / "preview.png"
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(png)
-            print(f"Wrote {target} ({len(png)} bytes, 1080x1500).")
+            print(f"Wrote {target} ({len(png)} bytes, 1080x1440, style {style}).")
             print()
             print(chart.caption_for(view))
         else:
@@ -54,7 +57,7 @@ def main() -> int:
 
     try:
         result = telegram.publish(month=args.month, force=args.force,
-                                  image=image)
+                                  image=image, style=style)
     except telegram.TelegramError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

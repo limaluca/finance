@@ -133,7 +133,8 @@ def send_photo(png: bytes, caption: str = "", token: str | None = None,
 
 def publish(text: str | None = None, force: bool = False,
             month: str | None = None, image: bool = True,
-            transport=None, photo_transport=None) -> dict:
+            style: str | None = None, transport=None,
+            photo_transport=None) -> dict:
     """Send the summary, skipping an identical one unless `force`.
 
     `transport` and `photo_transport` exist for tests: pass a function taking
@@ -142,13 +143,14 @@ def publish(text: str | None = None, force: bool = False,
     """
     from . import chart, snapshot
 
+    style = style or config.CARD_STYLE or chart.DEFAULT_STYLE
     view = None
     png: bytes | None = None
     if text is None:
         view = snapshot.build_view(month)
         if image:
             try:
-                png = chart.render_summary_png(view)
+                png = chart.render_summary_png(view, style=style)
                 text = chart.caption_for(view)
             except Exception as exc:  # noqa: BLE001 - never lose the summary
                 print(f"summary image failed, sending text instead ({exc})")
@@ -158,7 +160,7 @@ def publish(text: str | None = None, force: bool = False,
 
     # Compare the data, not the rendered text: the message carries a time stamp,
     # so hashing the text would make every send look like a change.
-    payload = {"mode": "image" if image else "text"}
+    payload = {"mode": "image" if image else "text", "style": style}
     if view is not None:
         payload["view"] = view
         digest = hashlib.sha256(
@@ -168,7 +170,7 @@ def publish(text: str | None = None, force: bool = False,
         digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
     if not force and db.get_setting(LAST_HASH_KEY) == digest:
         return {"sent": False, "reason": "unchanged", "chars": len(text),
-                "mode": payload["mode"]}
+                "mode": payload["mode"], "style": style}
 
     if image and png is not None:
         if photo_transport is not None:
@@ -182,4 +184,5 @@ def publish(text: str | None = None, force: bool = False,
 
     db.set_setting(LAST_HASH_KEY, digest)
     db.set_setting(LAST_SENT_KEY, db.now_iso())
-    return {"sent": True, "chars": len(text), "mode": payload["mode"]}
+    return {"sent": True, "chars": len(text), "mode": payload["mode"],
+            "style": style}

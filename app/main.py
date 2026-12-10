@@ -21,8 +21,10 @@ from fastapi.templating import Jinja2Templates
 from starlette.datastructures import UploadFile
 
 from . import categorize as categorize_mod
-from . import (budget, commitments, config, csv_io, db, dedupe, merchants, ocr,
-               itau_parser, parsing, statement)
+from . import (budget, commitments, config, csv_io, db, dedupe, ingest,
+               merchants, ocr, itau_parser, parsing, statement)
+from .ingest import (UPLOAD_TEMPLATES, UPLOAD_TEMPLATES_SETTING,
+                     enabled_upload_templates)
 from .reporting import INCOME_KEY as OVERVIEW_INCOME_KEY
 from .reporting import SAVINGS_KEY as OVERVIEW_SAVINGS_KEY
 from .reporting import components as _summary_components
@@ -37,12 +39,7 @@ WEEKDAYS_SHORT = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 WEEKDAYS_LONG = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
                  "Saturday", "Sunday")
 
-UPLOAD_TEMPLATES_SETTING = "enabled_upload_templates"
-UPLOAD_TEMPLATES = {
-    "itau": "Itaú card statement",
-    "inter": "Inter screenshots (notifications and statement list)",
-    "wallet": "Apple Wallet transaction list",
-}
+# Screenshot templates live in `app/ingest.py`, shared with the Telegram bot.
 # Overview settings keys live in `app/reporting.py`; imported above as
 # OVERVIEW_INCOME_KEY / OVERVIEW_SAVINGS_KEY so both pages share them.
 
@@ -55,17 +52,6 @@ def parse_optional_positive_cents(raw: str) -> tuple[int | None, str | None]:
     if amount is None or amount <= 0:
         return None, "Enter an amount greater than zero, or leave it blank to clear."
     return amount, None
-
-
-def enabled_upload_templates() -> set[str]:
-    stored = db.get_setting(UPLOAD_TEMPLATES_SETTING)
-    if stored is None:
-        return {"itau"}
-    try:
-        values = json.loads(stored)
-    except (TypeError, json.JSONDecodeError):
-        return {"itau"}
-    return {value for value in values if value in UPLOAD_TEMPLATES}
 
 
 def weekday_short(iso_date: str) -> str:
@@ -612,97 +598,26 @@ async def upload(request: Request):
         return _redirect("/upload", error="Choose at least one screenshot.")
 
     engine = (form.get("engine") or "auto").strip()
-    reference = parsing.parse_date_input(form.get("taken_on") or "")
+    taken_on = parsing.parse_date_input(form.get("taken_on") or "")
+    reference = date.fromisoformat(taken_on) if taken_on else None
 
-    batch_id = uuid.uuid4().hex
-    failures: list[str] = []
-    pending_imports: list[dict] = []
+    items = [{
+        "filename": upload_file.filename,
+        "original_name": upload_file.filename,
+        "payload": await upload_file.read(),
+    } for upload_file in uploads]
 
-    for upload_index, upload_file in enumerate(uploads):
-        payload = await upload_file.read()
-        if not payload:
-            failures.append(f"{upload_file.filename}: file was empty")
-            continue
-        if len(payload) > config.MAX_UPLOAD_BYTES:
-            limit = config.MAX_UPLOAD_BYTES // (1024 * 1024)
-            failures.append(f"{upload_file.filename}: larger than {limit} MB")
-            continue
+    result = ingest.ingest_images(items, engine=engine or None,
+                                  reference=reference)
+    if not result["batch_id"]:
+        return _redirect("/upload",
+                         error="; ".join(result["failures"]) or "Nothing could be read.")
 
-        suffix = Path(upload_file.filename).suffix.lower() or ".png"
-        if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif"}:
-            failures.append(f"{upload_file.filename}: not a PNG/JPG/WEBP/HEIC image")
-            continue
-
-        config.ensure_dirs()
-        stored_name = f"{uuid.uuid4().hex}{suffix}"
-        stored_path = config.UPLOAD_DIR / stored_name
-        stored_path.write_bytes(payload)
-
-        try:
-            result = ocr.run_ocr(stored_path, engine=engine or None)
-        except Exception as exc:
-            stored_path.unlink(missing_ok=True)
-            failures.append(f"{upload_file.filename}: {exc}")
-            continue
-
-        reference_date = (date.fromisoformat(reference) if reference
-                          else parsing.image_taken_on(stored_path) or date.today())
-        enabled_templates = enabled_upload_templates()
-        parsed = parsing.parse_screenshot(
-            result.boxes, reference_date=reference_date,
-            enabled_templates=enabled_templates)
-        statement_total_cents = None
-        statement_month = None
-        lines = parsing.group_boxes_into_lines(result.boxes)
-        if "itau" in enabled_templates and upload_index == len(uploads) - 1:
-            statement_month = statement.current_statement(
-                reference_date, bank="Itaú")
-            statement_total_cents = itau_parser.extract_statement_total(
-                lines, statement_month)
-        for tx in parsed:
-            tx.source_image = upload_file.filename
-        pending_imports.append({
-            "filename": stored_name,
-            "original_name": upload_file.filename,
-            "result": result,
-            "parsed": parsed,
-            "statement_bank": "Itaú" if statement_total_cents is not None else None,
-            "statement_month": statement_month if statement_total_cents is not None else None,
-            "statement_total_cents": statement_total_cents,
-        })
-
-    if not pending_imports:
-        return _redirect("/upload", error="; ".join(failures) or "Nothing could be read.")
-
-    # Resolve uncertain dates using the same purchase when it appears with a
-    # visible date in the next screenshot. Do this before duplicate matching.
-    parsing.reconcile_screenshot_dates(
-        [item["parsed"] for item in pending_imports])
-    index = db.duplicate_index()
-    total_rows = 0
-    for item in pending_imports:
-        result = item["result"]
-        parsed = item["parsed"]
-        dedupe.annotate(parsed, index)
-        total_rows += len(parsed)
-        db.create_import(
-            filename=item["filename"],
-            original_name=item["original_name"],
-            engine=result.engine,
-            raw_text=result.as_text(),
-            parsed_json=json.dumps([tx.to_dict() for tx in parsed], ensure_ascii=False),
-            batch_id=batch_id,
-            boxes_json=result.as_json(),
-            statement_bank=item["statement_bank"],
-            statement_month=item["statement_month"],
-            statement_total_cents=item["statement_total_cents"],
-        )
-
-    error = "; ".join(failures) if failures else None
-    if total_rows == 0:
+    error = "; ".join(result["failures"]) if result["failures"] else None
+    if result["rows"] == 0:
         error = ((error + "; ") if error else "") + \
             "No purchases were recognised. The raw OCR text is on the confirm page."
-    return _redirect(f"/confirm/{batch_id}", error=error)
+    return _redirect(f"/confirm/{result['batch_id']}", error=error)
 
 
 @app.get("/confirm/{batch_id}", response_class=HTMLResponse)

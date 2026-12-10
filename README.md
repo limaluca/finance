@@ -111,6 +111,7 @@ terminal with `bin/finance`.
 | `finance schedule start [HH:MM]` / `stop` / `run` / `status` | Send the summary automatically once a day |
 | `finance telegram-id` | Check the bot setup and print your chat id |
 | `finance webhook status` / `set` / `delete` | Point Telegram at the always-on Worker |
+| `finance bot start` / `stop` / `status` | Receive screenshots in Telegram and import them |
 | `finance autocommit start` / `stop` / `status` | Commit and push automatically after edits settle |
 | `finance shell` | Python shell with the app importable |
 

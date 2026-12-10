@@ -20,6 +20,8 @@
 #                      check the bot setup and print your chat id
 #   finance webhook status|set|delete
 #                      point Telegram at the always-on Worker
+#   finance bot start|stop|restart|status|run
+#                      receive screenshots in Telegram and import them
 #   finance autocommit start|stop|status|once
 #                      commit and push automatically after edits settle
 #   finance shell      open a Python shell with the app importable
@@ -346,6 +348,12 @@ SCHEDULE_PLIST="$HOME/Library/LaunchAgents/$SCHEDULE_LABEL.plist"
 SCHEDULE_LOG="$RUN_DIR/publish.log"
 SCHEDULE_DOMAIN="gui/$(id -u)"
 
+BOT_LABEL="com.limaluca.finance.bot"
+BOT_PLIST="$HOME/Library/LaunchAgents/$BOT_LABEL.plist"
+BOT_LOG="$RUN_DIR/bot.log"
+BOT_PID_FILE="$RUN_DIR/bot.pid"
+BOT_DOMAIN="gui/$(id -u)"
+
 ac_pid () {
     [ -f "$AC_PID_FILE" ] || return 1
     local pid
@@ -530,6 +538,82 @@ PLIST
     esac
 }
 
+cmd_bot () {
+    local action="${1:-status}" pid
+    case "$action" in
+        start|install)
+            ensure_venv
+            mkdir -p "$HOME/Library/LaunchAgents" "$RUN_DIR"
+            cat > "$BOT_PLIST" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>$BOT_LABEL</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>$PYTHON</string>
+        <string>$ROOT/tools/bot.py</string>
+    </array>
+    <key>WorkingDirectory</key><string>$ROOT</string>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>ThrottleInterval</key><integer>15</integer>
+    <key>StandardOutPath</key><string>$BOT_LOG</string>
+    <key>StandardErrorPath</key><string>$BOT_LOG</string>
+</dict>
+</plist>
+PLIST
+
+            launchctl bootout "$BOT_DOMAIN/$BOT_LABEL" 2>/dev/null || true
+            launchctl enable "$BOT_DOMAIN/$BOT_LABEL" 2>/dev/null || true
+            if ! launchctl bootstrap "$BOT_DOMAIN" "$BOT_PLIST" 2>/dev/null; then
+                launchctl load -w "$BOT_PLIST" \
+                    || die "could not load $BOT_PLIST"
+            fi
+            say "Telegram ingest bot started (log: $BOT_LOG)."
+            say "It takes over from any webhook and polls while the Mac is awake."
+            ;;
+        stop|uninstall)
+            launchctl bootout "$BOT_DOMAIN/$BOT_LABEL" 2>/dev/null || true
+            launchctl remove "$BOT_LABEL" 2>/dev/null || true
+            rm -f "$BOT_PLIST" "$BOT_PID_FILE"
+            say "Telegram ingest bot stopped."
+            ;;
+        restart)
+            cmd_bot stop
+            cmd_bot start
+            ;;
+        run)
+            ensure_venv
+            cd "$ROOT" && "$PYTHON" tools/bot.py
+            ;;
+        status)
+            if launchctl print "$BOT_DOMAIN/$BOT_LABEL" >/dev/null 2>&1; then
+                say "state     loaded (LaunchAgent)"
+            elif [ -f "$BOT_PLIST" ]; then
+                say "state     installed but not loaded"
+            else
+                say "state     not installed (run: finance bot start)"
+            fi
+            if [ -f "$BOT_PID_FILE" ] && pid="$(cat "$BOT_PID_FILE" 2>/dev/null)" \
+                    && kill -0 "$pid" 2>/dev/null; then
+                say "pid       $pid"
+            else
+                say "pid       not running"
+            fi
+            say "log       $BOT_LOG"
+            if [ -f "$BOT_LOG" ]; then
+                say "--- last 5 lines ---"
+                tail -n 5 "$BOT_LOG"
+            fi
+            ;;
+        *)
+            die "usage: finance bot start|stop|restart|status|run"
+            ;;
+    esac
+}
+
 case "${1:-up}" in
     up|"")      cmd_start; cmd_open ;;
     start)      cmd_start ;;
@@ -538,6 +622,7 @@ case "${1:-up}" in
     status)     cmd_status ;;
     autocommit) shift; cmd_autocommit "$@" ;;
     schedule)   shift; cmd_schedule "$@" ;;
+    bot)        shift; cmd_bot "$@" ;;
     stop)       cmd_stop ;;
     restart)    cmd_stop; cmd_start ;;
     status)     cmd_status ;;
@@ -558,7 +643,8 @@ print(f'wrote {len(rows)} transaction(s) to {target}')
     install)    cmd_install ;;
     doctor)     cmd_doctor ;;
     check)      ensure_venv; cd "$ROOT" && "$PYTHON" tools/check_parsers.py \
-                    && "$PYTHON" tools/check_publish.py ;;
+                    && "$PYTHON" tools/check_publish.py \
+                    && "$PYTHON" tools/check_bot.py ;;
     publish)    shift; ensure_venv; cd "$ROOT" && "$PYTHON" tools/publish.py "$@" ;;
     previews)   shift; ensure_venv
                 cd "$ROOT" && "$PYTHON" tools/preview_styles.py "$@" >/dev/null \

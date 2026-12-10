@@ -460,7 +460,7 @@ def duplicate_index(exclude_id: int | None = None):
     """
     from .dedupe import Index
 
-    sql = "SELECT id, occurred_on, merchant, amount_cents FROM transactions"
+    sql = "SELECT id, occurred_on, merchant, amount_cents, bank FROM transactions"
     params: tuple = ()
     if exclude_id is not None:
         sql += " WHERE id <> ?"

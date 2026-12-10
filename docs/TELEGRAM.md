@@ -37,6 +37,36 @@ It uses a macOS LaunchAgent, so it survives reboots. If the Mac is asleep at the
 set time, macOS runs the job when it wakes. It always sends, because its job is
 to report how stale the numbers are.
 
+## Sending screenshots to the bot
+
+With the ingest bot running, the Telegram chat becomes the upload box:
+
+1. Send one screenshot, several, or an album.
+2. The bot downloads the largest version and runs the same OCR/import pipeline
+   as the app's upload page.
+3. It replies with the parsed rows and two buttons: **Salvar** / **Descartar**.
+4. Nothing is written until you press Salvar; duplicates are blocked and
+   reported. After saving, the card is republished automatically.
+
+Notes:
+
+- For the sharpest OCR, send the screenshot as a **file** (paperclip → File),
+  not as a photo; Telegram compresses photos.
+- Albums become one batch with one pair of buttons.
+- Editing a row still happens in the app: the bot only confirms the batch.
+- The Mac must be awake; queued images are processed when it reconnects.
+
+```sh
+finance bot start      # install the LaunchAgent and start polling
+finance bot status     # loaded? pid? last log lines
+finance bot stop       # stop and remove the LaunchAgent
+finance bot run        # foreground, for debugging
+```
+
+Starting the bot removes any Telegram webhook (the always-on Worker) because
+only one receiver can exist. To switch back: `finance bot stop` then
+`finance webhook set`.
+
 ## Answering commands (always-on)
 
 By default the bot is send-only. To ask it for numbers and get an answer with the
@@ -186,3 +216,4 @@ works.
 | `TLS certificate problem` | Already fixed by the bundled `certifi`. If it persists (company proxy), set `TELEGRAM_CA_BUNDLE=/path/to/ca.pem` |
 | `the summary is N characters` | Should not happen; report it |
 | No photo, text arrived instead | Image rendering or upload failed; the caption still carries the totals. `finance publish --dry-run` shows the error |
+| Bot is silent or Telegram calls hang | IPv6 is advertised but broken; the app already prefers IPv4. Set `FINANCE_PREFER_IPV4=0` to compare |

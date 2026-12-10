@@ -99,4 +99,5 @@ Mac awake or asleep.
 | `/resumo` says "sem dados" | `finance publish --force` with `WORKER_URL` + `WORKER_TOKEN` in `.env`, then `finance restart` |
 | `/grafico` cannot find the photo | The card message was deleted; run `finance publish --force` |
 | Nothing answers | `finance webhook status`; check the Worker logs in the dashboard |
+| Telegram calls take 10s+ or hang | IPv6 is advertised but broken. The app already prefers IPv4; to debug, set `FINANCE_PREFER_IPV4=0` |
 | `worker rejected the snapshot (401)` | `WORKER_TOKEN` differs from `PUBLISH_TOKEN` |

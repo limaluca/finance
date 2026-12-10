@@ -9,7 +9,28 @@ machine without touching the system Python.
 """
 
 import os
+import socket
 import ssl
+
+# Some Macs advertise IPv6 but cannot route it; urllib then waits for the IPv6
+# connect to time out before trying IPv4 (10s+ on this machine, worse under
+# launchd). Sorting A records first fixes the delay while keeping IPv6 as a
+# fallback. Set FINANCE_PREFER_IPV4=0 to use the system order.
+_PREFER_IPV4 = os.environ.get("FINANCE_PREFER_IPV4", "1").strip().lower() not in (
+    "0", "false", "no")
+_ORIGINAL_GETADDRINFO = socket.getaddrinfo
+
+
+def _ipv4_first(*args, **kwargs):
+    results = _ORIGINAL_GETADDRINFO(*args, **kwargs)
+    if not _PREFER_IPV4 or len(results) < 2:
+        return results
+    return ([row for row in results if row[0] == socket.AF_INET]
+            + [row for row in results if row[0] != socket.AF_INET])
+
+
+if _PREFER_IPV4:
+    socket.getaddrinfo = _ipv4_first
 
 
 def _ca_bundle() -> str | None:

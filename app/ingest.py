@@ -1,0 +1,245 @@
+"""Screenshot ingestion shared by the web upload and the Telegram bot.
+
+The `/upload` route and `finance bot` must produce the same batch from the same
+image, or a screenshot imported one way would behave differently from the other.
+The OCR, parsing, duplicate checks and save rules therefore live here, and the
+routes stay thin.
+"""
+
+import json
+import uuid
+from datetime import date
+from pathlib import Path
+
+from . import (categorize as categorize_mod, config, db, dedupe, itau_parser,
+               ocr, parsing, statement)
+
+UPLOAD_TEMPLATES_SETTING = "enabled_upload_templates"
+UPLOAD_TEMPLATES = {
+    "itau": "Itaú card statement",
+    "inter": "Inter screenshots (notifications and statement list)",
+    "wallet": "Apple Wallet transaction list",
+}
+ALLOWED_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif"}
+
+
+def enabled_upload_templates() -> set[str]:
+    """Which screenshot readers the user enabled in Settings."""
+    stored = db.get_setting(UPLOAD_TEMPLATES_SETTING)
+    if stored is None:
+        return {"itau"}
+    try:
+        values = json.loads(stored)
+    except (TypeError, json.JSONDecodeError):
+        return {"itau"}
+    return {value for value in values if value in UPLOAD_TEMPLATES}
+
+
+def ingest_images(items: list[dict], engine: str | None = None,
+                  reference: date | None = None,
+                  batch_id: str | None = None) -> dict:
+    """Read screenshots into one pending batch.
+
+    `items` is a list of `{"filename", "original_name", "payload"}`. Nothing is
+    saved as a transaction here; the batch waits for confirmation.
+    """
+    batch_id = batch_id or uuid.uuid4().hex
+    failures: list[str] = []
+    pending: list[dict] = []
+    enabled = enabled_upload_templates()
+
+    for index, item in enumerate(items):
+        payload = item.get("payload") or b""
+        name = item.get("original_name") or item.get("filename") or "screenshot"
+        if not payload:
+            failures.append(f"{name}: file was empty")
+            continue
+        if len(payload) > config.MAX_UPLOAD_BYTES:
+            limit = config.MAX_UPLOAD_BYTES // (1024 * 1024)
+            failures.append(f"{name}: larger than {limit} MB")
+            continue
+
+        suffix = Path(name).suffix.lower() or ".png"
+        if suffix not in ALLOWED_SUFFIXES:
+            failures.append(f"{name}: not a PNG/JPG/WEBP/HEIC image")
+            continue
+
+        config.ensure_dirs()
+        stored_name = f"{uuid.uuid4().hex}{suffix}"
+        stored_path = config.UPLOAD_DIR / stored_name
+        stored_path.write_bytes(payload)
+
+        try:
+            result = ocr.run_ocr(stored_path, engine=engine or None)
+        except Exception as exc:  # noqa: BLE001 - reported per file
+            stored_path.unlink(missing_ok=True)
+            failures.append(f"{name}: {exc}")
+            continue
+
+        reference_date = (reference or parsing.image_taken_on(stored_path)
+                          or date.today())
+        parsed = parsing.parse_screenshot(
+            result.boxes, reference_date=reference_date, enabled_templates=enabled)
+
+        statement_total_cents = None
+        statement_month = None
+        # The bill carousel only appears on the last screenshot of a set.
+        if "itau" in enabled and index == len(items) - 1:
+            lines = parsing.group_boxes_into_lines(result.boxes)
+            statement_month = statement.current_statement(
+                reference_date, bank="Itaú")
+            statement_total_cents = itau_parser.extract_statement_total(
+                lines, statement_month)
+
+        for tx in parsed:
+            tx.source_image = name
+        pending.append({
+            "filename": stored_name,
+            "original_name": name,
+            "result": result,
+            "parsed": parsed,
+            "statement_bank": "Itaú" if statement_total_cents is not None else None,
+            "statement_month": statement_month if statement_total_cents is not None else None,
+            "statement_total_cents": statement_total_cents,
+        })
+
+    if not pending:
+        return {"batch_id": None, "failures": failures, "rows": 0, "imports": 0}
+
+    # Resolve uncertain dates using the same purchase in a neighbouring screen.
+    parsing.reconcile_screenshot_dates([item["parsed"] for item in pending])
+    index = db.duplicate_index()
+    total_rows = 0
+    for item in pending:
+        result = item["result"]
+        parsed = item["parsed"]
+        dedupe.annotate(parsed, index)
+        total_rows += len(parsed)
+        db.create_import(
+            filename=item["filename"],
+            original_name=item["original_name"],
+            engine=result.engine,
+            raw_text=result.as_text(),
+            parsed_json=json.dumps([tx.to_dict() for tx in parsed],
+                                   ensure_ascii=False),
+            batch_id=batch_id,
+            boxes_json=result.as_json(),
+            statement_bank=item["statement_bank"],
+            statement_month=item["statement_month"],
+            statement_total_cents=item["statement_total_cents"],
+        )
+    return {"batch_id": batch_id, "failures": failures, "rows": total_rows,
+            "imports": len(pending)}
+
+
+def batch_rows(batch_id: str) -> list[dict]:
+    """Every parsed row in a batch, with its import id attached."""
+    rows: list[dict] = []
+    for record in db.get_batch(batch_id):
+        for row in json.loads(record["parsed_json"] or "[]"):
+            row["import_id"] = record["id"]
+            row["source_image"] = row.get("source_image") or record["original_name"]
+            rows.append(row)
+    return rows
+
+
+def batch_bill(batch_id: str) -> dict | None:
+    """The captured statement total, when the screenshot carried one."""
+    for record in db.get_batch(batch_id):
+        if record["statement_total_cents"] is not None:
+            return {
+                "bank": record["statement_bank"],
+                "month": record["statement_month"],
+                "total_cents": int(record["statement_total_cents"]),
+            }
+    return None
+
+
+def batch_status(batch_id: str) -> str:
+    records = db.get_batch(batch_id)
+    statuses = {record["status"] for record in records}
+    if not statuses:
+        return "missing"
+    if "pending" in statuses:
+        return "pending"
+    return "saved" if "saved" in statuses else "discarded"
+
+
+def save_batch(batch_id: str) -> dict:
+    """Save every parsed row, blocking duplicates. Returns a small report."""
+    records = db.get_batch(batch_id)
+    if not records:
+        return {"error": "missing", "saved": 0, "duplicates": 0}
+    if "pending" not in {record["status"] for record in records}:
+        return {"saved": 0, "duplicates": 0, "already": True,
+                "bill": batch_bill(batch_id)}
+
+    index = db.duplicate_index()
+    prepared: list[dict] = []
+    skipped_duplicate = 0
+    skipped_incomplete = 0
+
+    for record in records:
+        for row in json.loads(record["parsed_json"] or "[]"):
+            merchant = (row.get("merchant") or "").strip()
+            amount_cents = int(row.get("amount_cents") or 0)
+            occurred_on = row.get("occurred_on")
+            if not merchant or not amount_cents or not occurred_on:
+                skipped_incomplete += 1
+                continue
+            bank = (row.get("bank") or "Inter").strip()
+            if bank not in db.card_banks():
+                bank = "Inter"
+            matched = db.match_subscription(merchant, bank, amount_cents)
+            prepared.append({
+                "occurred_on": occurred_on,
+                "occurred_time": row.get("occurred_time"),
+                "merchant": merchant,
+                "amount_cents": amount_cents,
+                "currency": row.get("currency") or config.CURRENCY,
+                "category": row.get("category") or categorize_mod.OTHER,
+                "bank": bank,
+                "is_subscription": bool(matched),
+                "subscription_id": int(matched["id"]) if matched else None,
+                "notes": None,
+                "import_id": record["id"],
+                "raw_line": row.get("raw_line"),
+                "date_source": "confirmed",
+            })
+
+    groups: dict[int, list[dict]] = {}
+    order: list[int] = []
+    for row in prepared:
+        key = int(row["import_id"])
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(row)
+
+    rows: list[dict] = []
+    for key in order:
+        group = groups[key]
+        matches = index.cover(
+            [(r["occurred_on"], r["merchant"], r["amount_cents"], "confirmed")
+             for r in group])
+        for row, match in zip(group, matches):
+            if match is not None and match.is_blocking:
+                skipped_duplicate += 1
+                continue
+            row.pop("date_source", None)
+            rows.append(row)
+
+    saved = db.insert_transactions(rows)
+    has_bill = any(record["statement_total_cents"] is not None
+                   for record in records)
+    db.set_batch_status(batch_id, "saved" if saved or has_bill else "discarded")
+    return {"saved": saved, "duplicates": skipped_duplicate,
+            "incomplete": skipped_incomplete, "bill": batch_bill(batch_id)}
+
+
+def discard_batch(batch_id: str) -> bool:
+    records = db.get_batch(batch_id)
+    if not records:
+        return False
+    db.set_batch_status(batch_id, "discarded")
+    return True

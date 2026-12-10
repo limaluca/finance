@@ -93,7 +93,8 @@ def run() -> int:
             check("income is unset by default", view["income_cents"] is None)
 
             text = snapshot.render_text(view)
-            check("message names the open bill", "fatura em aberto" in text)
+            check("message has the summary headings",
+                  "BANCOS" in text and "TOTAL DO MES" in text)
             check("message shows the card total", "150,00" in text)
             check("message shows the month total", "294,00" in text)
             check("message fits one Telegram message",
@@ -163,32 +164,37 @@ def run() -> int:
             config.TELEGRAM_BOT_TOKEN = "test-token"
             config.TELEGRAM_CHAT_ID = "12345"
 
-            first = telegram.publish(month=month, photo_transport=lambda p, c: photos.append((p, c)),
+            first = telegram.publish(month=month, image=True,
+                                     photo_transport=lambda p, c: photos.append((p, c)),
                                      transport=texts.append)
             check("publish sends the card", first.get("sent") is True
                   and first.get("mode") == "image" and len(photos) == 1,
                   str(first))
-            second = telegram.publish(month=month,
+            second = telegram.publish(month=month, image=True,
                                       photo_transport=lambda p, c: photos.append((p, c)),
                                       transport=texts.append)
             check("unchanged card is skipped",
                   second.get("sent") is False and len(photos) == 1, str(second))
-            third = telegram.publish(month=month, force=True,
+            third = telegram.publish(month=month, force=True, image=True,
                                      photo_transport=lambda p, c: photos.append((p, c)),
                                      transport=texts.append)
             check("force resends the card", third.get("sent") is True
                   and len(photos) == 2)
             check("no text message alongside the card", texts == [])
 
-            text_send = telegram.publish(month=month, image=False,
-                                         transport=texts.append,
+            text_send = telegram.publish(month=month, transport=texts.append,
                                          photo_transport=lambda p, c: photos.append((p, c)))
-            check("text mode switches payload", text_send.get("mode") == "text"
+            check("publishing defaults to text", text_send.get("mode") == "text"
                   and len(texts) == 1 and len(photos) == 2, str(text_send))
+            repeat = telegram.publish(month=month, transport=texts.append,
+                                      photo_transport=lambda p, c: photos.append((p, c)))
+            check("unchanged text is skipped",
+                  repeat.get("sent") is False and len(texts) == 1, str(repeat))
             check("mode is part of the de-duplication key",
-                  telegram.publish(month=month,
+                  telegram.publish(month=month, image=True,
                                    photo_transport=lambda p, c: photos.append((p, c)),
-                                   transport=texts.append).get("sent") is True)
+                                   transport=texts.append).get("sent") is True
+                  and len(photos) == 3)
             check("last send time is stored",
                   bool(db.get_setting(telegram.LAST_SENT_KEY)))
 
@@ -240,19 +246,19 @@ def run() -> int:
                 check("missing token is a clear error", False)
 
             config.TELEGRAM_BOT_TOKEN = "test-token"
-            photos.clear()
+            messages: list[str] = []
             from app import main
 
-            # Force the "changed" path and swap the uploader, so the import hook
-            # is checked without any network call.
+            # Force the "changed" path and swap the sender, so the import hook
+            # is checked without any network call. Publishing is text now.
             db.set_setting(telegram.LAST_HASH_KEY, "stale")
-            original_photo = telegram.send_photo
-            telegram.send_photo = lambda png, caption, *a, **kw: photos.append((png, caption))
+            original_send = telegram.send_message
+            telegram.send_message = lambda text, *a, **kw: messages.append(text) or {}
             try:
                 main._publish_after_import()
             finally:
-                telegram.send_photo = original_photo
-            check("import hook publishes the card", len(photos) == 1)
+                telegram.send_message = original_send
+            check("import hook publishes text", len(messages) == 1)
     finally:
         config.DB_PATH = old_db_path
         config.TELEGRAM_BOT_TOKEN = old_token

@@ -157,6 +157,13 @@ Nothing below is in your spending list yet. Keep regular charges as expenses, or
 </fieldset>
 </form>
 
+<form method="post" action="/imports/batch/{{ batch_id }}/discard" class="form-row"
+      style="margin-top:8px"
+      onsubmit="return confirm('Discard this batch? Nothing will be saved.')">
+    <button type="submit">Discard this batch</button>
+    <span class="hint">The screenshots stay in Import history; only the pending rows are dropped.</span>
+</form>
+
 <div class="dup-overlay" id="dup-match-overlay" hidden>
     <section class="dup-dialog" id="dup-match-dialog" role="dialog" aria-modal="true"
              aria-labelledby="dup-match-title" tabindex="-1">

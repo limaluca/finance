@@ -148,7 +148,7 @@ def _upload_snapshot(view: dict, file_id: str | None) -> None:
 
 
 def publish(text: str | None = None, force: bool = False,
-            month: str | None = None, image: bool = True,
+            month: str | None = None, image: bool = False,
             style: str | None = None, transport=None,
             photo_transport=None) -> dict:
     """Send the summary, skipping an identical one unless `force`.

@@ -4,8 +4,20 @@
 
 {% block content %}
 <h1>Import screenshots</h1>
-<p>Drop in one or many screenshots at once. Nothing is saved until you confirm it
-on the next screen.</p>
+<p>Two ways in: upload here, or send the screenshots to the finance bot in
+Telegram. Either way, nothing is saved until you approve it in
+<a href="/imports">Import history</a>.</p>
+
+<fieldset>
+    <legend>Send from Telegram</legend>
+    <p>Send one screenshot or an album to the bot. It reads them on this Mac and
+    leaves the batch <b>pending</b>; approve or discard it later in
+    <a href="/imports">Import history</a>.</p>
+    <p class="hint">For the best OCR, send the image as a <b>file</b>, not as a
+    photo &mdash; Telegram compresses photos.</p>
+</fieldset>
+
+<p>Or upload from this computer:</p>
 
 <form method="post" action="/upload" enctype="multipart/form-data" id="upload-form">
 <fieldset>

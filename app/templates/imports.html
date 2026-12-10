@@ -4,8 +4,41 @@
 
 {% block content %}
 <h1>Import history</h1>
+
+{% if pending %}
+<h2>Waiting for approval ({{ pending|length }})</h2>
+<p>These screenshots were read but nothing has been saved. Review the rows and
+approve the ones you want.</p>
+<table class="grid">
+    <thead>
+        <tr><th>When</th><th>Files</th><th class="num">Rows</th>
+            <th>Building bill</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for batch in pending %}
+        <tr>
+            <td>{{ batch.created_at.replace('T', ' ')[:16] }}</td>
+            <td>{{ batch.files | join(', ') }}</td>
+            <td class="num">{{ batch.rows }}</td>
+            <td>{% if batch.statement_total_cents is not none %}{{ batch.statement_bank }} · {{ month_title(batch.statement_month) }} · {{ money(batch.statement_total_cents) }}{% endif %}</td>
+            <td class="num">
+                <a class="action-button" href="/confirm/{{ batch.batch_id }}"><b>review &amp; approve</b></a>
+                <form method="post" action="/imports/batch/{{ batch.batch_id }}/discard" style="display:inline"
+                      onsubmit="return confirm('Discard this batch? Nothing will be saved.')">
+                    <button type="submit" class="link">discard</button>
+                </form>
+            </td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<h2>All imports</h2>
 <p>Every screenshot you have fed the reader, with the raw text it produced.
 Deleting an import also deletes the transactions that came from it.</p>
+<p class="hint">Screenshots sent to the Telegram bot land here as
+<b>pending</b> until you approve them.</p>
 
 {% if imports %}
 <table class="grid">

@@ -70,6 +70,12 @@ def _money(cents: int) -> str:
     return f"{sign}R$ {_br(abs(cents) / 100)}"
 
 
+def _amount(cents: int, width: int = 10) -> str:
+    """Right-aligned amount for the monospaced text and card blocks."""
+    sign = "-" if cents < 0 else ""
+    return f"R$ {sign}{_br(abs(cents) / 100):>{width - 3}}"
+
+
 def _compact(cents: int) -> str:
     value = abs(cents) / 100
     if value >= 1000:

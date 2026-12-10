@@ -908,7 +908,8 @@ async def import_csv(request: Request):
 
 @app.get("/imports", response_class=HTMLResponse)
 def imports_page(request: Request):
-    return _render(request, "imports.html", imports=db.list_imports())
+    return _render(request, "imports.html", imports=db.list_imports(),
+                   pending=db.pending_batches())
 
 
 @app.get("/review/{import_id}")
@@ -926,6 +927,14 @@ def delete_import(import_id: int):
     if filename:
         (config.UPLOAD_DIR / filename).unlink(missing_ok=True)
     return _redirect("/imports", notice="Import deleted.")
+
+
+@app.post("/imports/batch/{batch_id}/discard")
+def discard_import_batch(batch_id: str):
+    if not db.get_batch(batch_id):
+        return _redirect("/imports", error="That batch no longer exists.")
+    db.set_batch_status(batch_id, "discarded")
+    return _redirect("/imports", notice="Batch discarded. Nothing was saved.")
 
 
 @app.get("/imports/{import_id}/image")

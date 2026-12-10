@@ -59,53 +59,58 @@ def _freshness(view: dict) -> str:
 
 
 def render_text(view: dict, now: datetime | None = None) -> str:
+    """The plain-text summary: aligned blocks, no image, no income value."""
+    from . import cardstyles
+
     stamp = (now or datetime.now()).strftime("%d/%m %H:%M")
-    lines = [f"💳 <b>Resumo financeiro</b> · {stamp}"]
-
-    for card in view["cards"]:
-        if not (card["purchases_cents"] or card["installments_cents"]):
-            continue
-        lines.append("")
-        lines.append(f"<b>{html.escape(card['bank'])}</b> · fatura em aberto")
-        lines.append(f"<i>{html.escape(card['period'])}</i>")
-        lines.append("<pre>" + "\n".join((
-            _row("Compras", card["purchases_cents"]),
-            _row("Parcelas", card["installments_cents"]),
-            _row("Total", card["total_cents"]),
-        )) + "</pre>")
-
     parts = view["components"]
-    installments = parts["installments"]["monthly_cents"]
-    subscriptions = parts["subscriptions"]["monthly_cents"]
-    fixed = parts["fixed"]["monthly_cents"]
-    if installments or subscriptions or fixed:
-        lines.append("")
-        lines.append(f"<b>Comprometido em {_month_label(view['month'])}</b>")
-        lines.append("<pre>" + "\n".join((
-            _row("Parcelas", installments),
-            _row("Assinaturas", subscriptions),
-            _row("Fixos", fixed),
-            _row("Total do mês", parts["monthly_total"]),
-        )) + "</pre>")
+    total = parts["monthly_total"]
+    pct = cardstyles._pct(view)
+    pending = view.get("installments_pending_cents", 0)
 
-    next_cents = view.get("next_month_installments_cents", 0)
-    if next_cents:
-        next_month = view.get("next_month_installments_month", "")
-        label = f"Parcelas em {_month_label(next_month)}" if next_month else "Parcelas no próximo mês"
-        lines.append("")
-        lines.append(f"{label}: <b>{money(next_cents)}</b>")
+    def amount(cents: int) -> str:
+        return cardstyles._amount(cents)
 
-    categories = view.get("top_categories") or []
-    if categories:
-        listing = " · ".join(
-            f"{html.escape(row['category'])} {money(row['total_cents'])}"
-            for row in categories)
-        lines.append("")
-        lines.append(f"<b>Top categorias:</b> {listing}")
+    blocks = [f"💳 <b>RESUMO</b> — {cardstyles._month_label(view).upper()} · {stamp}"]
 
-    lines.append("")
-    lines.append(_freshness(view))
-    return "\n".join(lines)
+    summary = [
+        f"{'TOTAL DO MES':<16}{amount(total)}",
+        f"{'COMPROMETIDO':<16}{str(pct) + '%' if pct is not None else '—'}",
+        f"{'AINDA A PAGAR':<16}{amount(pending)}",
+    ]
+    blocks.append("<pre>" + "\n".join(summary) + "</pre>")
+
+    cards = cardstyles._banks(view)
+    if cards:
+        body = ["BANCOS"]
+        for card in cards:
+            value = amount(card["total_cents"]) if card["total_cents"] else "SEM FATURA"
+            line = f"{card['bank'].upper():<14}{value}"
+            if card["count"]:
+                line += f"  {card['count']} OPS"
+            body.append(line)
+        blocks.append("<pre>" + "\n".join(body) + "</pre>")
+
+    composition = ["COMPOSICAO"]
+    for label, cents in cardstyles._composition(view):
+        share = (cents / total) if total else 0
+        composition.append(
+            f"{label.upper():<12}{cardstyles._bar_text(share, 12)}  {amount(cents)}")
+    blocks.append("<pre>" + "\n".join(composition) + "</pre>")
+
+    months = view.get("installment_months") or []
+    if months:
+        highest = max((row["cents"] for row in months), default=0) or 1
+        body = ["PROXIMOS MESES"]
+        for row in months[:6]:
+            name = cardstyles.MONTHS_SHORT[int(row["month"][5:]) - 1].upper()
+            body.append(
+                f"{name:<4}{cardstyles._bar_text(row['cents'] / highest, 14)}  "
+                f"{amount(row['cents'])}  RESTA {amount(row.get('pending_cents', 0))}")
+        blocks.append("<pre>" + "\n".join(body) + "</pre>")
+
+    blocks.append(cardstyles._freshness(view))
+    return "\n\n".join(blocks)
 
 
 def to_plain(text: str) -> str:

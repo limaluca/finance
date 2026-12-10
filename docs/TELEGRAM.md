@@ -12,16 +12,16 @@ It publishes at two moments:
    refreshes the "Atualizado há N dias" line.
 
 ```sh
-finance publish --dry-run    # renders data/preview.png and prints the caption
-finance publish              # send the card (identical summary is skipped)
+finance publish --dry-run    # print the text (or data/preview.png with --image)
+finance publish              # send the text summary (skips if unchanged)
 finance publish --force      # send even if nothing changed
-finance publish --text       # send the plain text summary instead
+finance publish --image      # send the card image instead
 finance publish --month 2026-11
 ```
 
-`--dry-run` writes `data/preview.png`, so you can open the card before it goes
-out. If rendering or the photo upload fails, the text message is sent instead —
-the summary is never lost.
+`--dry-run` prints the text; with `--image` it writes `data/preview.png` so you
+can open the card first. If rendering or the photo upload fails, the text message
+is sent instead — the summary is never lost.
 
 ## Daily send
 
@@ -44,20 +44,22 @@ With the ingest bot running, the Telegram chat becomes the upload box:
 1. Send one screenshot, several, or an album.
 2. The bot downloads the largest version and runs the same OCR/import pipeline
    as the app's upload page.
-3. It replies with the parsed rows and two buttons: **Salvar** / **Descartar**.
-4. Nothing is written until you press Salvar; duplicates are blocked and
-   reported. After saving, the card is republished automatically.
+3. It replies with a preview and leaves the batch **pending**. Nothing is saved.
+4. Open **Import history** in the app → **Waiting for approval**, review the rows
+   and approve or discard.
 
 Notes:
 
 - For the sharpest OCR, send the screenshot as a **file** (paperclip → File),
   not as a photo; Telegram compresses photos.
-- Albums become one batch with one pair of buttons.
-- Each row is marked `+` (new), `=` (already in the system) or `~` (OCR-variant
-  of an existing purchase). Both `=` and `~` are skipped on save; if a `~` is
-  genuinely a different purchase, add it in the app.
-- When nothing is new, the **Salvar** button is hidden and only Descartar shows.
-- Editing a row still happens in the app: the bot only confirms the batch.
+- Albums become one batch with one review link.
+- Preview rows are marked `+` new, `=` already saved, `~` OCR-variant. In the
+  approval screen, `=` rows are locked and `~` rows start unchecked, so you only
+  save what you confirm.
+- Old Salvar/Descartar buttons from earlier versions are disabled; approving is
+  always in the app now.
+- Editing a row happens in the approval screen: change merchant, amount, date,
+  category or bank before saving.
 - The Mac must be awake; queued images are processed when it reconnects.
 
 ```sh
@@ -146,22 +148,23 @@ finance publish             # sends it
 
 ## What gets sent
 
-A **Windows 98 style card** (1080×1500 PNG) with a short caption:
+By default, a **text summary** with monospaced blocks:
 
-- Income, month total and a segmented progress bar showing the share of income
-  the month commits (`59% comprometido`). The income **value** is never drawn.
-- Composition: card purchases, installments, subscriptions, fixed bills — biggest
-  first
-- **Every bank with activity**, biggest bill first: card purchases + installments
-  as the bill, plus subscriptions for banks that have no imported transactions
-  (Mercado Pago, PicPay, C6…). Each row shows its operation count.
-- Installments for the next six months
-- Reserva, when set in Overview
-- Status bar with freshness and the render time
+- Month total, committed share of income, and how much is still to pay
+- Every active bank with its bill and operation count
+- Composition with small bars
+- Next six months with the balance after each
+- Freshness line
 
-The month appears in the title bar. Income is **never printed**: it is only used
-to compute `59% comprometido`, because the amount is private. If income is unset,
-the card says so and skips the percentage. All five styles follow that rule.
+Income is **never printed**: it only computes `59% comprometido`. If income is
+unset, the card says so and skips the percentage.
+
+The Windows 98 / terminal / editorial cards still exist for special cases:
+
+```sh
+finance publish --image            # send the card (FINANCE_CARD_STYLE)
+finance publish --image --style dashboard
+```
 
 ## Card styles
 

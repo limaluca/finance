@@ -16,7 +16,7 @@ import urllib.request
 from datetime import date, datetime
 from pathlib import Path
 
-from . import chart, config, db, ingest, net, telegram
+from . import chart, config, db, ingest, net
 
 OFFSET_KEY = "telegram_bot_offset"
 GROUP_WINDOW = 1.5          # seconds to wait for the rest of an album
@@ -95,10 +95,6 @@ class Client:
         if keyboard:
             payload["reply_markup"] = keyboard
         return self.call("sendMessage", payload)
-
-    def send_card(self, png: bytes, caption: str) -> dict:
-        return telegram.send_photo(png, caption, token=self.token,
-                                   chat_id=self.chat_id)
 
     def answer_callback(self, callback_id: str, text: str) -> None:
         try:
@@ -186,42 +182,30 @@ def format_batch(batch_id: str, image_count: int,
         parts.append("Nenhuma compra reconhecida. O texto do OCR está no app.")
     parts.append(summary)
     if counts["new"] == 0:
-        parts.append("<b>Nada novo para salvar.</b>")
+        parts.append("<b>Nada novo para aprovar.</b>")
     if bill:
         parts.append(_bill_text(bill))
-    parts.append("Confira e escolha:" if counts["new"] else "Descarte este lote:")
+    parts.append("Aguardando sua revisão no app → <b>Import history</b>.")
     return "\n".join(parts), counts
-
-
-def confirmation_keyboard(batch_id: str, can_save: bool = True) -> dict:
-    if not can_save:
-        return {"inline_keyboard": [[
-            {"text": "Descartar", "callback_data": f"discard:{batch_id}"},
-        ]]}
-    return {"inline_keyboard": [[
-        {"text": "Salvar", "callback_data": f"save:{batch_id}"},
-        {"text": "Descartar", "callback_data": f"discard:{batch_id}"},
-    ]]} 
 
 
 def help_text() -> str:
     return (
         "<b>Envie suas capturas de tela aqui.</b>\n\n"
-        "Eu leio com o mesmo OCR do app, mostro o que encontrei e peço "
-        "confirmação antes de salvar.\n\n"
+        "Eu leio com o mesmo OCR do app, deixo o lote <b>pendente</b> e você "
+        "aprova no app → <b>Import history</b>.\n\n"
         "• Uma imagem ou um álbum por vez\n"
         "• Para melhor leitura, envie como <b>arquivo</b>, não como foto\n"
-        "• Botões <b>Salvar</b> / <b>Descartar</b> em cada lote\n\n"
-        "Depois de salvar, o cartão do Telegram é atualizado automaticamente."
+        "• Nada é salvo automaticamente\n\n"
+        "Depois de aprovar no app, o resumo do Telegram é atualizado."
     )
 
 
 class IngestBot:
     def __init__(self, client: Client, ingest_module=ingest,
-                 publisher=None, clock=time.monotonic, log=print):
+                 clock=time.monotonic, log=print):
         self.client = client
         self.ingest = ingest_module
-        self.publisher = publisher
         self.clock = clock
         self.log = log
         self.groups: dict[str, dict] = {}
@@ -351,12 +335,11 @@ class IngestBot:
             self.client.send("Nada pôde ser lido. " + (detail or "Tente outra imagem."))
             return
 
-        text, counts = format_batch(result["batch_id"], len(items),
-                                    module=self.ingest)
+        text, _ = format_batch(result["batch_id"], len(items),
+                               module=self.ingest)
         if failures:
             text += "\n\n" + "\n".join(_escape(f) for f in failures)
-        self.client.send(text, confirmation_keyboard(result["batch_id"],
-                                                     can_save=counts["new"] > 0))
+        self.client.send(text)
 
     # --- buttons ------------------------------------------------------
 
@@ -365,50 +348,9 @@ class IngestBot:
         chat_id = str(message.get("chat", {}).get("id", ""))
         if chat_id != self.client.chat_id:
             return
-        data = callback.get("data") or ""
-        action, _, batch_id = data.partition(":")
-        if action not in ("save", "discard") or not batch_id:
-            self.client.answer_callback(callback.get("id", ""), "Comando desconhecido.")
-            return
-
-        if action == "save":
-            result = self.ingest.save_batch(batch_id)
-            if result.get("error") == "missing":
-                self.client.answer_callback(callback.get("id", ""), "Lote não encontrado.")
-                return
-            if result.get("already"):
-                self.client.answer_callback(callback.get("id", ""), "Já processado.")
-                self.client.remove_buttons(message)
-                return
-            self.client.answer_callback(callback.get("id", ""), "Salvo.")
-            self.client.remove_buttons(message)
-            saved_count = result.get("saved", 0)
-            notice = (f"<b>Salvei {saved_count} lançamento(s).</b>"
-                      if saved_count else "<b>Nada novo foi salvo.</b>")
-            if result.get("duplicates"):
-                notice += f"\n{result['duplicates']} duplicado(s) ignorado(s)."
-            if result.get("likely"):
-                notice += (f"\n{result['likely']} parecido(s) ignorado(s). "
-                           "Se algum for novo, adicione no app.")
-            if result.get("incomplete"):
-                notice += f"\n{result['incomplete']} linha(s) incompleta(s)."
-            if result.get("bill"):
-                notice += "\n" + _bill_text(result["bill"])
-            self.client.send(notice)
-            self._publish()
-        else:
-            self.ingest.discard_batch(batch_id)
-            self.client.answer_callback(callback.get("id", ""), "Descartado.")
-            self.client.remove_buttons(message)
-            self.client.send("<b>Descartado.</b> Nada foi salvo.")
-
-    def _publish(self) -> None:
-        if not config.TELEGRAM_PUBLISH_AFTER_IMPORT:
-            return
-        try:
-            if self.publisher is not None:
-                self.publisher()
-            else:
-                telegram.publish()
-        except Exception as exc:  # noqa: BLE001 - saving already succeeded
-            self.log(f"card not published after save: {exc}")
+        # Approving moved to the app. Buttons on old messages must not save.
+        self.client.answer_callback(callback.get("id", ""),
+                                    "Aprovação agora é no app (Import history).")
+        self.client.remove_buttons(message)
+        self.client.send("Os botões antigos foram desativados. "
+                         "Revise e aprove em <b>Import history</b> no app.")

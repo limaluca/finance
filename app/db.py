@@ -323,6 +323,37 @@ def list_imports() -> list[sqlite3.Row]:
         ).fetchall()
 
 
+def pending_batches() -> list[dict]:
+    """Screenshot batches read but not approved yet, newest first."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT batch_id, created_at, original_name, parsed_json,"
+            " statement_total_cents, statement_bank, statement_month"
+            " FROM imports WHERE status = 'pending' AND batch_id IS NOT NULL"
+            " ORDER BY id DESC").fetchall()
+    batches: dict[str, dict] = {}
+    for row in rows:
+        item = batches.setdefault(row["batch_id"], {
+            "batch_id": row["batch_id"],
+            "created_at": row["created_at"],
+            "files": [],
+            "rows": 0,
+            "statement_total_cents": None,
+            "statement_bank": None,
+            "statement_month": None,
+        })
+        item["files"].append(row["original_name"])
+        try:
+            item["rows"] += len(json.loads(row["parsed_json"] or "[]"))
+        except (TypeError, ValueError):
+            continue
+        if row["statement_total_cents"] is not None:
+            item["statement_total_cents"] = row["statement_total_cents"]
+            item["statement_bank"] = row["statement_bank"]
+            item["statement_month"] = row["statement_month"]
+    return list(batches.values())
+
+
 def set_import_status(import_id: int, status: str) -> None:
     with connect() as conn:
         conn.execute("UPDATE imports SET status = ? WHERE id = ?", (status, import_id))

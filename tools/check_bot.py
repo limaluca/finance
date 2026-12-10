@@ -222,10 +222,8 @@ def run() -> int:
             check("all-duplicate batches say nothing is new",
                   counts_all["new"] == 0 and "Nada novo" in text_all,
                   str(counts_all))
-            check("all-duplicate batches hide Salvar",
-                  bot_mod.confirmation_keyboard("x", can_save=False)
-                  == {"inline_keyboard": [[
-                      {"text": "Descartar", "callback_data": "discard:x"}]]})
+            check("all-duplicate batches still point to the app",
+                  "Import history" in text_all)
 
             discarded = ingest.discard_batch(second["batch_id"])
             check("discard marks the batch", discarded
@@ -234,9 +232,7 @@ def run() -> int:
             # --- bot routing -------------------------------------------
             client = FakeClient()
             fake = FakeIngest()
-            published = []
             machine = bot_mod.IngestBot(client, ingest_module=fake,
-                                        publisher=lambda: published.append(True),
                                         log=lambda message: None)
 
             foreign = _photo_update()
@@ -249,25 +245,18 @@ def run() -> int:
             check("a photo is downloaded", client.downloaded == ["big"])
             check("processing is acknowledged",
                   client.sent and "Processando" in client.sent[0][0])
-            keyboard = client.sent[-1][1]
-            check("confirmation carries save/discard buttons",
-                  keyboard["inline_keyboard"][0][0]["callback_data"] == "save:batch1"
-                  and keyboard["inline_keyboard"][0][1]["callback_data"] == "discard:batch1")
+            check("no inline buttons are sent",
+                  client.sent[-1][1] is None)
             check("confirmation lists the rows",
                   "Mercado" in client.sent[-1][0]
                   and "1 já existe" in client.sent[-1][0])
+            check("confirmation points to the app",
+                  "Import history" in client.sent[-1][0])
 
             machine.handle(_callback())
-            check("save callback runs the save",
-                  fake.saved == ["batch1"] and published == [True])
-            check("save callback replies with counts",
-                  any("Salvei 2" in text for text, _ in client.sent))
-
-            client.sent.clear()
-            machine.handle(_callback(update_id=10, data="discard:batch1"))
-            check("discard callback runs the discard",
-                  fake.discarded == ["batch1"]
-                  and any("Descartado" in text for text, _ in client.sent))
+            check("old buttons no longer save", fake.saved == [])
+            check("old buttons point to the app",
+                  any("Import history" in text for text, _ in client.sent))
 
             # --- albums -------------------------------------------------
             client.sent.clear()
@@ -289,6 +278,48 @@ def run() -> int:
             check("takeover removes an existing webhook",
                   "getWebhookInfo" in methods and "deleteWebhook" in methods,
                   str(methods))
+
+            # --- pending approvals in the app ---------------------------
+            db.create_import(
+                filename="waiting.jpg", original_name="waiting.jpg",
+                engine="fake", raw_text="", batch_id="waiting1",
+                parsed_json=json.dumps([
+                    {"occurred_on": "2026-12-08", "merchant": "Loja",
+                     "amount_cents": 900},
+                    {"occurred_on": "2026-12-08", "merchant": "Cafe",
+                     "amount_cents": 700},
+                ]), boxes_json="[]")
+            pending = db.pending_batches()
+            check("pending batches are grouped with row counts",
+                  len(pending) == 1 and pending[0]["rows"] == 2
+                  and pending[0]["files"] == ["waiting.jpg"], str(pending))
+
+            from starlette.requests import Request
+            from app import main
+
+            def make_request(path: str) -> Request:
+                scope = {
+                    "type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"},
+                    "http_version": "1.1", "method": "GET", "scheme": "http",
+                    "path": path, "raw_path": path.encode(), "query_string": b"",
+                    "headers": [(b"host", b"testserver")],
+                    "client": ("127.0.0.1", 1234), "server": ("testserver", 80),
+                    "app": main.app, "router": main.app.router,
+                }
+
+                async def receive():
+                    return {"type": "http.request", "body": b"", "more_body": False}
+
+                return Request(scope, receive)
+
+            page = main.imports_page(make_request("/imports"))
+            body = page.body.decode("utf-8")
+            check("import history renders the approval queue",
+                  page.status_code == 200
+                  and "Waiting for approval (1)" in body
+                  and 'href="/confirm/waiting1"' in body)
+            check("import history explains the Telegram path",
+                  "Telegram bot land here" in body)
     finally:
         ingest.ocr.run_ocr = old_ocr
         config.DB_PATH, config.UPLOAD_DIR = old_db, old_uploads

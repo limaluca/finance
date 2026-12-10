@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Publish the financial summary to Telegram.
 
-    tools/publish.py              send the Win98 card + caption (default)
-    tools/publish.py --text       send the plain text summary instead
-    tools/publish.py --dry-run    write data/preview.png and print the caption
+    tools/publish.py              send the plain text summary (default)
+    tools/publish.py --image      send the card image instead
+    tools/publish.py --dry-run    print the text (or write data/preview.png)
     tools/publish.py --force      send even if nothing changed
     tools/publish.py --month 2026-12
 
@@ -27,9 +27,11 @@ def main() -> int:
     parser.add_argument("--force", action="store_true",
                         help="send even when the summary is unchanged")
     parser.add_argument("--text", action="store_true",
-                        help="send the plain text message instead of the image")
+                        help="send the plain text summary (the default)")
+    parser.add_argument("--image", action="store_true",
+                        help="send the card image instead of text")
     parser.add_argument("--style", choices=cardstyles.STYLES,
-                        help="card style (default: FINANCE_CARD_STYLE or win98)")
+                        help="card style for --image (default: FINANCE_CARD_STYLE)")
     parser.add_argument("--month", metavar="YYYY-MM",
                         help="calendar month to summarise (default: this month)")
     args = parser.parse_args()
@@ -39,8 +41,11 @@ def main() -> int:
         print("error: --month must look like 2026-12", file=sys.stderr)
         return 2
 
-    image = not args.text
+    image = args.image and not args.text
     style = args.style or config.CARD_STYLE or chart.DEFAULT_STYLE
+    if args.style and not image:
+        print("error: --style only applies together with --image", file=sys.stderr)
+        return 2
     if args.dry_run:
         view = snapshot.build_view(args.month)
         if image:
@@ -63,8 +68,10 @@ def main() -> int:
         return 1
 
     if result.get("sent"):
-        kind = "card" if result.get("mode") == "image" else "summary"
-        print(f"Sent the {kind} ({result['chars']} caption characters).")
+        if result.get("mode") == "image":
+            print(f"Sent the card ({result['chars']} caption characters).")
+        else:
+            print(f"Sent the summary ({result['chars']} characters).")
     else:
         print("Nothing sent: the summary is unchanged since last time. "
               "Use --force to send it again.")

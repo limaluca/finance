@@ -37,11 +37,14 @@ def enabled_upload_templates() -> set[str]:
 
 def ingest_images(items: list[dict], engine: str | None = None,
                   reference: date | None = None,
-                  batch_id: str | None = None) -> dict:
+                  batch_id: str | None = None,
+                  card: str | None = None) -> dict:
     """Read screenshots into one pending batch.
 
     `items` is a list of `{"filename", "original_name", "payload"}`. Nothing is
-    saved as a transaction here; the batch waits for confirmation.
+    saved as a transaction here; the batch waits for confirmation. `card` is the
+    bank the screenshots came from; without it the batch waits for a card to be
+    picked on the approval page.
     """
     batch_id = batch_id or uuid.uuid4().hex
     failures: list[str] = []
@@ -93,6 +96,8 @@ def ingest_images(items: list[dict], engine: str | None = None,
 
         for tx in parsed:
             tx.source_image = name
+            if card:
+                tx.bank = card
         pending.append({
             "filename": stored_name,
             "original_name": name,
@@ -127,6 +132,7 @@ def ingest_images(items: list[dict], engine: str | None = None,
             statement_bank=item["statement_bank"],
             statement_month=item["statement_month"],
             statement_total_cents=item["statement_total_cents"],
+            card_bank=card,
         )
     return {"batch_id": batch_id, "failures": failures, "rows": total_rows,
             "imports": len(pending)}
@@ -170,6 +176,10 @@ def save_batch(batch_id: str) -> dict:
     records = db.get_batch(batch_id)
     if not records:
         return {"error": "missing", "saved": 0, "duplicates": 0}
+    card = db.batch_card(batch_id)
+    if not card:
+        return {"error": "no_card", "saved": 0, "duplicates": 0,
+                "likely": 0, "incomplete": 0, "bill": None}
     if "pending" not in {record["status"] for record in records}:
         return {"saved": 0, "duplicates": 0, "already": True,
                 "bill": batch_bill(batch_id)}
@@ -188,9 +198,9 @@ def save_batch(batch_id: str) -> dict:
             if not merchant or not amount_cents or not occurred_on:
                 skipped_incomplete += 1
                 continue
-            bank = (row.get("bank") or "Inter").strip()
+            bank = (row.get("bank") or card).strip()
             if bank not in db.card_banks():
-                bank = "Inter"
+                bank = card
             matched = db.match_subscription(merchant, bank, amount_cents)
             prepared.append({
                 "occurred_on": occurred_on,

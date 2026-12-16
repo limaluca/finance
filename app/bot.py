@@ -185,7 +185,7 @@ def format_batch(batch_id: str, image_count: int,
         parts.append("<b>Nada novo para aprovar.</b>")
     if bill:
         parts.append(_bill_text(bill))
-    parts.append("Aguardando sua revisão no app → <b>Import history</b>.")
+    parts.append("Aguardando sua revisão no app → <b>Import history</b>. Escolha o cartão ao revisar.")
     return "\n".join(parts), counts
 
 

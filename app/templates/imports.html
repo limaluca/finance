@@ -18,7 +18,7 @@ approve the ones you want.</p>
     {% for batch in pending %}
         <tr>
             <td>{{ batch.created_at.replace('T', ' ')[:16] }}</td>
-            <td>{{ batch.files | join(', ') }}</td>
+            <td>{{ batch.files | join(', ') }}<br>{% if batch.card %}<span class="hint">{{ batch.card }}</span>{% else %}<span class="badge warn">choose the card</span>{% endif %}</td>
             <td class="num">{{ batch.rows }}</td>
             <td>{% if batch.statement_total_cents is not none %}{{ batch.statement_bank }} · {{ month_title(batch.statement_month) }} · {{ money(batch.statement_total_cents) }}{% endif %}</td>
             <td class="num">

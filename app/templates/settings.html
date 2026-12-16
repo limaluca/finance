@@ -4,7 +4,7 @@
 
 {% block content %}
 <h1>Settings</h1>
-<p class="hint">Banks listed here are shared by spending, screenshot review, installments, subscriptions, and statement filters. Rename a bank to update its linked records. To remove a bank with records, move them to another bank first.</p>
+<p class="hint">Each card bank has its <b>closing day</b> (the last purchase day on its bill) and its <b>due day</b> (when you pay it). Spending, screenshot review, installments and the bill reminders all use these days. Rename a bank to update its linked records.</p>
 
 <fieldset>
     <legend>Overview amounts</legend>
@@ -38,12 +38,14 @@
     <legend>Banks used in the app</legend>
     <p class="hint">Counts show how many expenses, installment plans, and subscriptions are linked to each bank. Archiving removes a bank from active choices while keeping its full history and original bank label.</p>
     <table class="grid bank-list-table">
-        <thead><tr><th>Bank</th><th class="num">Expenses</th><th class="num">Installments</th><th class="num">Subscriptions</th><th></th></tr></thead>
+        <thead><tr><th>Bank</th><th class="num">Closes</th><th class="num">Due</th><th class="num">Expenses</th><th class="num">Installments</th><th class="num">Subscriptions</th><th></th></tr></thead>
         <tbody>
         {% for bank in banks %}
         {% set deps = bank_dependencies[bank] %}
         <tr>
             <td><b>{{ bank }}</b>{% if bank not in active_banks %}<br><span class="muted">Archived · history retained</span>{% endif %}</td>
+            <td class="num">{% if bank in card_banks and cutoffs[bank] %}day {{ cutoffs[bank] }}{% else %}&mdash;{% endif %}</td>
+            <td class="num">{% if bank in card_banks and due_days[bank] %}day {{ due_days[bank] }}{% else %}&mdash;{% endif %}</td>
             <td class="num">{{ deps.transaction_count }}</td>
             <td class="num">{{ deps.installment_count }}</td>
             <td class="num">{{ deps.subscription_count }}</td>
@@ -57,10 +59,11 @@
                             <button type="submit">Save name</button>
                         </form>
                         {% if bank in active_banks and bank in card_banks %}
-                        <form method="post" action="/settings/cutoff" class="form-row">
+                        <form method="post" action="/settings/bank-days" class="form-row">
                             <input type="hidden" name="bank" value="{{ bank }}">
-                            <label>Statement cutoff day <input type="number" name="cutoff" min="1" max="31" value="{{ cutoffs[bank] }}" required></label>
-                            <button type="submit">Save cutoff</button>
+                            <label>Closing day <input type="number" name="closing_day" min="1" max="31" value="{{ cutoffs[bank] }}" required></label>
+                            <label>Due day <input type="number" name="due_day" min="1" max="31" value="{{ due_days[bank] or '' }}" required></label>
+                            <button type="submit">Save days</button>
                         </form>
                         {% endif %}
                         {% if bank in active_banks %}
@@ -89,9 +92,11 @@
     <form method="post" action="/settings/banks" class="form-row">
         <label>Bank name
             <input type="text" name="bank" maxlength="32" placeholder="e.g. BTG" required></label>
+        <label>Closing day <input type="number" name="closing_day" min="1" max="31"></label>
+        <label>Due day <input type="number" name="due_day" min="1" max="31"></label>
         <button type="submit">Add bank</button>
     </form>
-    <p class="hint">Inter keeps its existing bill-month rule. New banks use the standard cutoff cycle; adjust the cutoff above as needed.</p>
+    <p class="hint">A due day after the closing day means the bill is paid in the same month it closes (Itaú: closes 6, due 15). A due day on or before the closing day means the next month (Inter: closes 22, due 1).</p>
 </fieldset>
 
 <fieldset id="category-rules">

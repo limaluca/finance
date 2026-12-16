@@ -1,0 +1,33 @@
+{% if bill_reminders %}
+<fieldset class="bill-reminders">
+    <legend>Faturas para pagar</legend>
+    <table class="grid">
+        <thead>
+            <tr><th>Cartão</th><th>Vencimento</th><th class="num">Valor</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for r in bill_reminders %}
+            <tr class="{{ 'row-warn' if r.status == 'overdue' }}">
+                <td><b>{{ r.bank }}</b> &middot; fatura de {{ month_title(r.statement) }}<br>
+                    <span class="hint">{{ r.period }}</span></td>
+                <td>{{ r.due[8:10] }}/{{ r.due[5:7] }}/{{ r.due[:4] }}<br>
+                    {% if r.status == 'overdue' %}<span class="badge dup">vencida há {{ -r.days_left }} dia(s)</span>
+                    {% elif r.status == 'today' %}<span class="badge warn">vence hoje</span>
+                    {% else %}<span class="hint">em {{ r.days_left }} dia(s)</span>{% endif %}</td>
+                <td class="num">{{ money(r.total_cents) }}</td>
+                <td class="num">
+                    <form method="post" action="/bills/paid" style="display:inline">
+                        <input type="hidden" name="bank" value="{{ r.bank }}">
+                        <input type="hidden" name="statement" value="{{ r.statement }}">
+                        <input type="hidden" name="return_to" value="{{ return_to }}">
+                        <button type="submit" class="link">marcar como paga</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <p class="hint">O valor é a soma das compras do ciclo com as parcelas daquele mês.
+    Faturas marcadas como pagas saem desta lista.</p>
+</fieldset>
+{% endif %}

@@ -25,6 +25,7 @@ from . import (budget, commitments, config, csv_io, db, dedupe, ingest,
                merchants, ocr, itau_parser, parsing, statement)
 from .ingest import (UPLOAD_TEMPLATES, UPLOAD_TEMPLATES_SETTING,
                      enabled_upload_templates)
+from . import reporting
 from .reporting import INCOME_KEY as OVERVIEW_INCOME_KEY
 from .reporting import SAVINGS_KEY as OVERVIEW_SAVINGS_KEY
 from .reporting import components as _summary_components
@@ -336,6 +337,7 @@ def dashboard(request: Request):
         following_statement=db.shift_month(displayed_statement, 1),
         is_building_statement=displayed_statement == building,
         current_calendar_month=calendar_month,
+        bill_reminders=reporting.bill_reminders(today),
     )
 
 
@@ -446,6 +448,7 @@ def settings_page(request: Request):
     return _render(request, "settings.html", banks=banks, card_banks=card_banks,
                    active_banks=db.active_banks(),
                    cutoffs={bank: statement.cutoff_day(bank) for bank in card_banks},
+                   due_days={bank: statement.due_day(bank) for bank in card_banks},
                    bank_dependencies={bank: db.bank_dependencies(bank)
                                       for bank in banks},
                    rules=db.list_merchant_rules(),
@@ -506,9 +509,44 @@ def category_rules_guide():
 async def add_bank_setting(request: Request):
     form = await request.form()
     name = (form.get("bank") or "").strip()
-    ok, message = db.add_card_bank(name)
+    ok, message = db.add_card_bank(name, form.get("closing_day"), form.get("due_day"))
     return _redirect("/settings", notice=message if ok else None,
                      error=None if ok else message)
+
+
+@app.post("/settings/bank-days")
+async def update_bank_days(request: Request):
+    form = await request.form()
+    bank = (form.get("bank") or "").strip()
+    if bank not in db.card_banks():
+        return _redirect("/settings", error="Choose a bank from the bank list.")
+    ok, message = db.set_bank_days(bank,
+                                   closing_day=form.get("closing_day"),
+                                   due_day=form.get("due_day"))
+    return _redirect("/settings", notice=message if ok else None,
+                     error=None if ok else message)
+
+
+@app.post("/bills/paid")
+async def mark_bill_paid(request: Request):
+    form = await request.form()
+    bank = (form.get("bank") or "").strip()
+    statement_month = (form.get("statement") or "").strip()
+    if bank not in db.card_banks() or not statement_month[:4].isdigit():
+        return _redirect("/", error="That bill is not in the list.")
+    db.mark_bill_paid(bank, statement_month,
+                      reporting.bill_total(bank, statement_month))
+    return _redirect(form.get("return_to") or "/",
+                     notice=f"{bank} bill marked as paid.")
+
+
+@app.post("/bills/unpaid")
+async def unmark_bill_paid(request: Request):
+    form = await request.form()
+    bank = (form.get("bank") or "").strip()
+    statement_month = (form.get("statement") or "").strip()
+    db.unmark_bill_paid(bank, statement_month)
+    return _redirect(form.get("return_to") or "/", notice=f"{bank} bill set back to unpaid.")
 
 
 @app.post("/settings/banks/edit")
@@ -585,6 +623,7 @@ def upload_form(request: Request):
     return _render(request, "upload.html",
                    engines=ocr.available_engines(),
                    configured_engine=config.OCR_ENGINE,
+                   card_banks=db.card_banks(),
                    today=date.today().isoformat())
 
 
@@ -597,6 +636,9 @@ async def upload(request: Request):
     if not uploads:
         return _redirect("/upload", error="Choose at least one screenshot.")
 
+    card = (form.get("card") or "").strip()
+    if card not in db.card_banks():
+        return _redirect("/upload", error="Choose the card these screenshots are from.")
     engine = (form.get("engine") or "auto").strip()
     taken_on = parsing.parse_date_input(form.get("taken_on") or "")
     reference = date.fromisoformat(taken_on) if taken_on else None
@@ -608,7 +650,7 @@ async def upload(request: Request):
     } for upload_file in uploads]
 
     result = ingest.ingest_images(items, engine=engine or None,
-                                  reference=reference)
+                                  reference=reference, card=card)
     if not result["batch_id"]:
         return _redirect("/upload",
                          error="; ".join(result["failures"]) or "Nothing could be read.")
@@ -671,6 +713,8 @@ def confirm(request: Request, batch_id: str):
 
     return _render(request, "confirm.html",
                    batch_id=batch_id,
+                   batch_card=db.batch_card(batch_id),
+                   card_choices=db.card_banks(),
                    records=records,
                    rows=rows,
                    blocked=blocked,
@@ -686,11 +730,26 @@ def confirm(request: Request, batch_id: str):
                    today=date.today().isoformat())
 
 
+@app.post("/confirm/{batch_id}/card")
+async def set_confirm_card(request: Request, batch_id: str):
+    form = await request.form()
+    card = (form.get("card") or "").strip()
+    if not db.get_batch(batch_id):
+        return _redirect("/imports", error="That batch no longer exists.")
+    if card not in db.card_banks():
+        return _redirect(f"/confirm/{batch_id}", error="Choose a card from the list.")
+    db.set_batch_card(batch_id, card)
+    return _redirect(f"/confirm/{batch_id}", notice=f"Every row in this batch is now on {card}.")
+
+
 @app.post("/confirm/{batch_id}")
 async def save_batch(request: Request, batch_id: str):
     records = db.get_batch(batch_id)
     if not records:
         return _redirect("/", error="That upload no longer exists.")
+    if not db.batch_card(batch_id):
+        return _redirect(f"/confirm/{batch_id}",
+                         error="Choose the card for this batch before saving.")
 
     form = await request.form()
     indexes = sorted({int(key.rsplit("_", 1)[-1]) for key in form
@@ -965,9 +1024,9 @@ async def create_transaction(request: Request):
 
     category = (form.get("category") or "").strip() or categorize_mod.categorize(
         merchant, amount_cents)
-    bank = (form.get("bank") or "Inter").strip()
+    bank = (form.get("bank") or "").strip()
     if bank not in db.card_banks():
-        bank = "Inter"
+        return _redirect("/", error="Choose the card this purchase was made on.")
     db.insert_transactions([{
         "occurred_on": occurred_on,
         "occurred_time": (form.get("time") or "").strip() or None,
@@ -1607,6 +1666,8 @@ def summary_page(request: Request):
 
     return _render(
         request, "summary.html",
+        bill_reminders=reporting.bill_reminders(today),
+        return_to=f"/summary?month={month}",
         month=month,
         months=months,
         is_current_month=month == current_month,

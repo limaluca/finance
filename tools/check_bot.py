@@ -168,9 +168,18 @@ def run() -> int:
             ingest.ocr.run_ocr = lambda path, engine=None: OcrResult(
                 engine="fake", boxes=_boxes(TIMELINE))
 
-            first = ingest.ingest_images(
+            unchosen = ingest.ingest_images(
                 [{"filename": "a.jpg", "original_name": "a.jpg",
                   "payload": b"fake"}], reference=date(2026, 12, 6))
+            refused = ingest.save_batch(unchosen["batch_id"])
+            check("a batch without a card cannot be saved",
+                  refused.get("error") == "no_card" and refused["saved"] == 0,
+                  str(refused))
+            ingest.discard_batch(unchosen["batch_id"])
+
+            first = ingest.ingest_images(
+                [{"filename": "a.jpg", "original_name": "a.jpg",
+                  "payload": b"fake"}], reference=date(2026, 12, 6), card="Itaú")
             check("ingest creates a pending batch", first["batch_id"] is not None
                   and first["rows"] == 1, str(first))
             rows = ingest.batch_rows(first["batch_id"])
@@ -189,7 +198,7 @@ def run() -> int:
 
             second = ingest.ingest_images(
                 [{"filename": "a.jpg", "original_name": "a.jpg",
-                  "payload": b"fake"}], reference=date(2026, 12, 6))
+                  "payload": b"fake"}], reference=date(2026, 12, 6), card="Itaú")
             again = ingest.batch_rows(second["batch_id"])
             check("the same purchase is flagged as a duplicate",
                   again and again[0].get("duplicate_kind") == "exact", str(again))
@@ -212,7 +221,7 @@ def run() -> int:
                 raw_text="", parsed_json=json.dumps([{
                     "occurred_on": "2026-12-07", "merchant": "Mp *quiosqueatlan",
                     "amount_cents": 1100, "bank": "Itaú", "source_image": "fuzzy.jpg",
-                }]), batch_id="fuzzy", boxes_json="[]")
+                }]), batch_id="fuzzy", boxes_json="[]", card_bank="Itaú")
             fuzzy = ingest.save_batch("fuzzy")
             check("likely duplicates are skipped on confirm",
                   fuzzy["saved"] == 0 and fuzzy["likely"] == 1, str(fuzzy))

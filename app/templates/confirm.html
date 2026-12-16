@@ -4,6 +4,25 @@
 
 {% block content %}
 <h1>Confirm before saving</h1>
+
+<fieldset>
+    <legend>Card for this batch</legend>
+    {% if batch_card %}
+    <p>Every row below is on <b>{{ batch_card }}</b>. Change it here if the screenshots
+    were taken on a different card.</p>
+    {% else %}
+    <p><b>Choose the card first.</b> Nothing from this batch can be saved until a card is set.</p>
+    {% endif %}
+    <form method="post" action="/confirm/{{ batch_id }}/card" class="form-row">
+        <label>Card
+            <select name="card" required>
+                <option value="">— choose a card —</option>
+                {% for b in card_choices %}<option value="{{ b }}" {% if b == batch_card %}selected{% endif %}>{{ b }}</option>{% endfor %}
+            </select>
+        </label>
+        <button type="submit">Apply to all rows</button>
+    </form>
+</fieldset>
 <p>Read {{ records|length }} file(s) and found {{ rows|length }} purchase(s).
 Nothing below is in your spending list yet. Keep regular charges as expenses, or mark a charge as a subscription. Subscription charges stay in transaction history and bill reconciliation, but are excluded from regular expense totals. New marked subscriptions remain unlinked until you review them on the Subscriptions page.</p>
 
@@ -152,7 +171,7 @@ Nothing below is in your spending list yet. Keep regular charges as expenses, or
 <fieldset style="margin-top:10px">
     <legend>Ready?</legend>
     <p id="summary">&nbsp;</p>
-    <button type="submit" id="submit-button">Confirm and save</button>
+    <button type="submit" id="submit-button" {% if not batch_card %}disabled{% endif %}>Confirm and save</button>
     <a href="/">Cancel, save nothing</a>
 </fieldset>
 </form>

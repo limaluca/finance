@@ -33,6 +33,12 @@ Telegram. Either way, nothing is saved until you approve it in
     </div>
 
     <div class="form-row" style="margin-top:10px">
+        <label>Card these are from
+            <select name="card" required>
+                <option value="">— choose a card —</option>
+                {% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+            </select>
+        </label>
         <label>Screenshots taken on <input type="date" name="taken_on" value="{{ today }}"></label>
         <label>OCR engine
             <select name="engine">

@@ -4,6 +4,7 @@
 {% block window %}Spending{% endblock %}
 
 {% block content %}
+{% include "_bill_reminders.html" %}
 <h1>Credit card spending</h1>
 
 <div class="cards">
@@ -288,7 +289,10 @@ or add a row by hand below.</p>
         <form method="post" action="/transactions/new" class="form-row">
             <label>Date <input type="date" name="date" value="{{ today }}" required></label>
             <label>Time <input type="time" name="time"></label>
-            <label>Bank <select name="bank">{% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}</select></label>
+            <label>Card <select name="bank" required>
+                <option value="">— escolha o cartão —</option>
+                {% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+            </select></label>
             <label>Merchant <input type="text" name="merchant" size="24" required></label>
             <label>Amount <input type="text" name="amount" size="10" placeholder="24,90" required></label>
             <label>Category

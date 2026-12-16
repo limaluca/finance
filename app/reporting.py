@@ -186,3 +186,76 @@ def month_view(month: str | None = None, today: date | None = None) -> dict:
         "last_import_at": last_import,
         "days_stale": days_stale,
     }
+
+
+# --------------------------------------------------------------------------
+# Card bills and due dates
+# --------------------------------------------------------------------------
+
+OVERDUE_WINDOW_DAYS = 45
+
+
+def bill_total(bank: str, statement_month: str) -> int:
+    """What one card bill charges: net purchases plus the installments it carries.
+
+    The same rule as the card totals elsewhere in the app, so a bill marked as
+    paid is the number the Summary page shows for it.
+    """
+    purchases = sum(tx["amount_cents"] for tx in
+                    db.list_transactions(statement=statement_month, bank=bank))
+    installment_rows = db.list_installments()
+    rollups = commitments.by_bank(installment_rows, (), month=statement_month)
+    installments = sum(rollup.monthly_cents for rollup in rollups
+                       if rollup.bank.casefold() == bank.casefold())
+    return purchases + installments
+
+
+SHOWN_PER_BANK = 2
+
+
+def bill_reminders(today: date | None = None) -> list[dict]:
+    """The next card bills to pay, oldest first.
+
+    For each card: unpaid bills with a total, due within the last 45 days or
+    later. Two per card at most, so an overdue bill and the next one are both
+    visible without listing the whole year.
+    """
+    today = today or date.today()
+    reminders: list[dict] = []
+    for bank in db.card_banks():
+        if statement.due_day(bank) is None:
+            continue
+        current = statement.current_statement(today, bank=bank)
+        shown: list[dict] = []
+        for offset in range(-2, 5):
+            label = db.shift_month(current, offset)
+            due = statement.due_date(label, bank)
+            if due is None:
+                continue
+            days_left = (due - today).days
+            if days_left < -OVERDUE_WINDOW_DAYS:
+                continue
+            if db.bill_paid(bank, label) is not None:
+                continue
+            total = bill_total(bank, label)
+            if total == 0:
+                continue
+            if days_left < 0:
+                status = "overdue"
+            elif days_left == 0:
+                status = "today"
+            else:
+                status = "upcoming"
+            shown.append({
+                "bank": bank,
+                "statement": label,
+                "due": due.isoformat(),
+                "days_left": days_left,
+                "total_cents": total,
+                "status": status,
+                "period": statement.period_label(label, bank=bank),
+            })
+        shown.sort(key=lambda row: row["due"])
+        reminders.extend(shown[:SHOWN_PER_BANK])
+    reminders.sort(key=lambda row: (row["due"], row["bank"].casefold()))
+    return reminders

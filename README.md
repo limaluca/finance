@@ -496,3 +496,6 @@ To put the installments and subscriptions back afterwards:
 Not built yet, in rough order of usefulness: monthly budgets and alerts, charts,
 recurring-charge detection from the spending list, multi-card support, and deploying
 this to a small server with Postgres and a login.
+
+
+Banks, closing and due days, and bill reminders: see [docs/BANKS.md](docs/BANKS.md).

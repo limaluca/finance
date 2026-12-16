@@ -6,6 +6,7 @@
 {% set share = bars.share %}
 
 {% block content %}
+{% include "_bill_reminders.html" %}
 <h1>Summary <span class="muted">&mdash; calendar month {{ month }}</span></h1>
 <p class="hint">
     Card totals use bill month {{ statement_month }}:

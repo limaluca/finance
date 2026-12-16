@@ -665,7 +665,8 @@ print(f'wrote {len(rows)} transaction(s) to {target}')
     doctor)     cmd_doctor ;;
     check)      ensure_venv; cd "$ROOT" && "$PYTHON" tools/check_parsers.py \
                     && "$PYTHON" tools/check_publish.py \
-                    && "$PYTHON" tools/check_bot.py ;;
+                    && "$PYTHON" tools/check_bot.py \
+                    && "$PYTHON" tools/check_banks.py ;;
     publish)    shift; ensure_venv; cd "$ROOT" && "$PYTHON" tools/publish.py "$@" ;;
     previews)   shift; ensure_venv
                 cd "$ROOT" && "$PYTHON" tools/preview_styles.py "$@" >/dev/null \

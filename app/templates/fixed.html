@@ -1,40 +1,40 @@
 {% extends "base.html" %}
 {% import "_bars.html" as bars %}
-{% block title %}Fixed expenses{% endblock %}
-{% block window %}Fixed Monthly Expenses{% endblock %}
+{% block title %}Despesas fixas{% endblock %}
+{% block window %}Despesas fixas mensais{% endblock %}
 
 {% block content %}
-<h1>Fixed expenses</h1>
+<h1>Despesas fixas</h1>
 
 <div class="monthbar">
     <a href="/fixed?month={{ prev_month }}">&laquo; {{ prev_month }}</a>
     <a href="/fixed?month={{ next_month }}">{{ month_title(next_month) }} &raquo;</a>
     <span class="current">{{ month_title(month) }}</span>
-    {% if not is_current_month %}<a href="/fixed"><b>back to this month</b></a>{% endif %}
+    {% if not is_current_month %}<a href="/fixed"><b>voltar para este mês</b></a>{% endif %}
     <span class="spacer"></span>
-    <span class="hint">Ticks are kept per month, so every month starts pending.</span>
+    <span class="hint">As marcações são por mês, então todo mês começa pendente.</span>
 </div>
 
 <div class="cards">
     <div class="card big">
-        <span class="label">Still to pay in {{ month }}</span>
+        <span class="label">Falta pagar em {{ month }}</span>
         <span class="value">{{ money(totals.pending_cents) }}</span>
-        <span class="label">{{ totals.pending_count }} of {{ totals.count }} bill(s) pending</span>
+        <span class="label">{{ totals.pending_count }} de {{ totals.count }} conta(s) pendente(s)</span>
     </div>
     <div class="card">
-        <span class="label">Already paid</span>
+        <span class="label">Já pago</span>
         <span class="value">{{ money(totals.paid_cents) }}</span>
-        <span class="label">{{ totals.paid_count }} bill(s) ticked off</span>
+        <span class="label">{{ totals.paid_count }} conta(s) marcada(s)</span>
     </div>
     <div class="card">
-        <span class="label">Every month</span>
+        <span class="label">Todo mês</span>
         <span class="value">{{ money(totals.monthly_cents) }}</span>
-        <span class="label">{{ money(totals.monthly_cents * 12) }} a year</span>
+        <span class="label">{{ money(totals.monthly_cents * 12) }} por ano</span>
     </div>
 </div>
 
 {% if totals.count %}
-<p>Paid so far in {{ month }}:
+<p>Pago até agora em {{ month }}:
    {{ bars.amounts(totals.paid_cents, totals.monthly_cents,
                    money(totals.paid_cents), money(totals.monthly_cents), 'wide') }}</p>
 {% endif %}
@@ -43,8 +43,8 @@
 <table class="grid">
     <thead>
         <tr>
-            <th>Paid?</th><th>Expense</th><th class="num">Amount</th>
-            <th class="num">Due day</th><th>Status</th><th></th>
+            <th>Pago?</th><th>Despesa</th><th class="num">Valor</th>
+            <th class="num">Dia de vencimento</th><th>Situação</th><th></th>
         </tr>
     </thead>
     <tbody>
@@ -56,7 +56,7 @@
                     <input type="hidden" name="month" value="{{ month }}">
                     {% if not e.paid %}<input type="hidden" name="paid" value="1">{% endif %}
                     <button type="submit" class="tick"
-                            title="{% if e.paid %}Mark as pending again{% else %}Mark as paid in {{ month }}{% endif %}">
+                            title="{% if e.paid %}Marcar como pendente de novo{% else %}Marcar como paga em {{ month }}{% endif %}">
                         {% if e.paid %}&#9745;{% else %}&#9744;{% endif %}
                     </button>
                 </form>
@@ -65,11 +65,11 @@
             <td class="num">{{ money(e.monthly_cents) }}</td>
             <td class="num">{% if e.due_day %}{{ e.due_day }}{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
             <td>
-                {% if e.paid %}<span class="state paid">paid</span>
+                {% if e.paid %}<span class="state paid">paga</span>
                     <span class="muted">{{ e.paid_at[:10] }}</span>
-                {% else %}<span class="state pending">pending</span>{% endif %}
+                {% else %}<span class="state pending">pendente</span>{% endif %}
             </td>
-            <td class="num"><a href="/fixed/{{ e.id }}/edit">edit</a></td>
+            <td class="num"><a href="/fixed/{{ e.id }}/edit">editar</a></td>
         </tr>
     {% endfor %}
     </tbody>
@@ -78,36 +78,36 @@
             <th></th><th>Total</th>
             <th class="num">{{ money(totals.monthly_cents) }}</th>
             <th></th>
-            <th>{{ money(totals.pending_cents) }} pending</th>
+            <th>{{ money(totals.pending_cents) }} pendente</th>
             <th></th>
         </tr>
     </tfoot>
 </table>
 <p class="hint">
-    Click a box to flip a bill between pending and paid. The tick belongs to {{ month }}
-    only &mdash; {{ next_month }} starts pending again with the same list.
+    Clique numa caixa para alternar a conta entre pendente e paga. A marcação vale só
+    para {{ month }} &mdash; {{ next_month }} recomeça pendente com a mesma lista.
 </p>
 {% else %}
-<p class="muted">No fixed expenses yet. Add the first one below.</p>
+<p class="muted">Nenhuma despesa fixa ainda. Adicione a primeira abaixo.</p>
 {% endif %}
 
 <details {% if not expenses %}open{% endif %}>
-    <summary>Add a fixed expense</summary>
+    <summary>Adicionar despesa fixa</summary>
     <fieldset>
-        <legend>New fixed expense</legend>
+        <legend>Nova despesa fixa</legend>
         <form method="post" action="/fixed/new">
             <input type="hidden" name="month" value="{{ month }}">
             <div class="form-row">
-                <label>Expense <input type="text" name="description" size="26" required></label>
-                <label>Amount every month
+                <label>Despesa <input type="text" name="description" size="26" required></label>
+                <label>Valor todo mês
                     <input type="text" name="monthly" size="10" placeholder="500,00" required></label>
-                <label>Due day <input type="number" name="due_day" min="1" max="31" size="4"></label>
-                <button type="submit">Add expense</button>
+                <label>Dia de vencimento <input type="number" name="due_day" min="1" max="31" size="4"></label>
+                <button type="submit">Adicionar despesa</button>
             </div>
-            <p class="hint">The due day is optional; it only sets the order of the list.</p>
+            <p class="hint">O dia de vencimento é opcional; ele só define a ordem da lista.</p>
         </form>
     </fieldset>
 </details>
 {% endblock %}
 
-{% block status %}{{ month }} &middot; {{ totals.pending_count }} pending &middot; {{ money(totals.pending_cents) }} to go{% endblock %}
+{% block status %}{{ month }} &middot; {{ totals.pending_count }} pendente(s) &middot; faltam {{ money(totals.pending_cents) }}{% endblock %}

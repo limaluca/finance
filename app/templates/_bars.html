@@ -9,7 +9,7 @@
 {%- endmacro %}
 
 {# A bar plus "3/12 paid (25%)", for an installment plan or a bank. #}
-{% macro progress(done, total, extra='', noun='paid') -%}
+{% macro progress(done, total, extra='', noun='pago') -%}
     {%- set pct = (done * 100 / total) if total else 0 -%}
     {{ meter(pct, extra) }}<span class="meter-label muted">{{ done }}/{{ total }}
         {{- ' ' }}{{ noun }} ({{ pct | round | int }}%)</span>
@@ -19,7 +19,7 @@
    a count of installments. The caller passes the already-formatted amounts. #}
 {% macro amounts(part, whole, part_text, whole_text, extra='') -%}
     {%- set pct = (part * 100 / whole) if whole else 0 -%}
-    {{ meter(pct, extra) }}<span class="meter-label muted">{{ part_text }} of
+    {{ meter(pct, extra) }}<span class="meter-label muted">{{ part_text }} de
         {{- ' ' }}{{ whole_text }} ({{ pct | round | int }}%)</span>
 {%- endmacro %}
 

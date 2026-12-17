@@ -118,8 +118,8 @@ def run() -> int:
             check("Summary total includes the four existing components",
                   "R$ 324,00" in response_text)
             check("empty income and savings states",
-                  "Set your income in" in response_text
-                  and "Add your savings in" in response_text)
+                  "Defina sua renda em" in response_text
+                  and "Adicione sua poupança em" in response_text)
             check("phone viewport metadata exists",
                   'name="viewport"' in response_text)
 
@@ -154,7 +154,7 @@ def run() -> int:
             db.delete_settings(main.OVERVIEW_INCOME_KEY, main.OVERVIEW_SAVINGS_KEY)
             cleared = main.overview_page(make_request("/overview", f"month={month}")).body.decode()
             check("cleared settings show empty messages",
-                  "Set your income in" in cleared and "Add your savings in" in cleared)
+                  "Defina sua renda em" in cleared and "Adicione sua poupança em" in cleared)
             print(f"  temporary-database page load: {elapsed_ms:.1f} ms")
     except Exception as exc:
         failures += 1

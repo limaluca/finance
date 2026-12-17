@@ -1,41 +1,39 @@
 {% extends "base.html" %}
-{% block title %}Import CSV{% endblock %}
-{% block window %}Import CSV{% endblock %}
+{% block title %}Importar CSV{% endblock %}
+{% block window %}Importar CSV{% endblock %}
 
 {% block content %}
-<h1>Import a CSV</h1>
-<p>Same format the app exports, so you can export, edit in a spreadsheet, and import
-back. Rows still go through the confirm screen, and duplicates are still blocked.</p>
+<h1>Importar um CSV</h1>
+<p>Mesmo formato que o app exporta: exporte, edite numa planilha e importe
+de volta. As linhas ainda passam pela tela de confirmação e duplicatas continuam bloqueadas.</p>
 
 <fieldset>
-    <legend>File</legend>
+    <legend>Arquivo</legend>
     <form method="post" action="/import-csv" enctype="multipart/form-data">
         <div class="form-row">
-            <label>CSV file <input type="file" name="file" accept=".csv,text/csv" required></label>
-            <button type="submit">Read CSV</button>
+            <label>Arquivo CSV <input type="file" name="file" accept=".csv,text/csv" required></label>
+            <button type="submit">Ler CSV</button>
         </div>
     </form>
 </fieldset>
 
 <fieldset>
-    <legend>Expected format</legend>
+    <legend>Formato esperado</legend>
     <pre class="raw">{{ columns | join(',') }}
 2026-09-13,19:26,PONTO LAGOA,Food &amp; Dining,34.55,BRL
 2026-09-12,,ArmazemDoCampo,Groceries,17.00,BRL</pre>
     <ul>
-        <li><b>date</b> is required, as <code>YYYY-MM-DD</code>.</li>
-        <li><b>merchant</b> and <b>amount</b> are required. Everything else may be blank.</li>
-        <li><b>amount</b> is positive for spending, negative for a refund. Both
-            <code>34.55</code> and <code>34,55</code> are accepted.</li>
-        <li><b>time</b> may be blank &mdash; statement rows have no time.</li>
-        <li><b>category</b> is guessed if left blank.</li>
-        <li>Comma, semicolon and tab separated files all work. Column order does not
-            matter, and Portuguese headers (<code>data</code>, <code>valor</code>,
-            <code>categoria</code>) are understood too.</li>
+        <li><b>date</b> é obrigatório, no formato <code>AAAA-MM-DD</code>.</li>
+        <li><b>merchant</b> e <b>amount</b> são obrigatórios. O resto pode ficar em branco.</li>
+        <li><b>amount</b> é positivo para gasto, negativo para estorno. Aceita
+            <code>34.55</code> e <code>34,55</code>.</li>
+        <li><b>time</b> pode ficar em branco &mdash; linhas de fatura não têm hora.</li>
+        <li><b>category</b> é adivinhada se ficar em branco.</li>
+        <li>Arquivos separados por vírgula, ponto e vírgula ou tabulação funcionam. A ordem das colunas não importa, e cabeçalhos em português (<code>data</code>, <code>valor</code>, <code>categoria</code>) também são entendidos.</li>
     </ul>
 </fieldset>
 
-<p class="hint">To get a file in this format, use <b>Export CSV</b> on the spending page.</p>
+<p class="hint">Para obter um arquivo neste formato, use <b>Exportar CSV</b> na página de gastos.</p>
 {% endblock %}
 
-{% block status %}Waiting for a CSV{% endblock %}
+{% block status %}Aguardando um CSV{% endblock %}

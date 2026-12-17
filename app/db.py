@@ -913,9 +913,9 @@ def save_merchant_rule(pattern: str, category: str,
     pattern = normalize(pattern)
     previous = normalize(previous_pattern) if previous_pattern else ""
     if len(pattern) < 3:
-        return False, "Enter at least three letters for the merchant match."
+        return False, "Digite pelo menos três letras para o estabelecimento."
     if not category:
-        return False, "Choose a category."
+        return False, "Escolha uma categoria."
     with connect() as conn:
         existing = conn.execute("SELECT hits FROM merchant_rules WHERE pattern=?",
                                 (previous or pattern,)).fetchone()
@@ -927,7 +927,7 @@ def save_merchant_rule(pattern: str, category: str,
             " VALUES (?,?,?,?) ON CONFLICT(pattern) DO UPDATE SET"
             " category=excluded.category, updated_at=excluded.updated_at",
             (pattern, category, hits, now_iso()))
-    return True, f"Saved category rule for {pattern}."
+    return True, f"Regra de categoria salva para {pattern}."
 
 
 def list_merchant_rules() -> list[sqlite3.Row]:
@@ -1088,42 +1088,42 @@ def set_bank_days(name: str, closing_day: int | None = None,
                   due_day: int | None = None) -> tuple[bool, str]:
     record = bank_record(name)
     if record is None:
-        return False, "That bank is not in Settings."
+        return False, "Esse banco não está nas Configurações."
     closing = _valid_day(closing_day) if closing_day is not None else record["closing_day"]
     due = _valid_day(due_day) if due_day is not None else record["due_day"]
     if closing_day is not None and closing is None:
-        return False, "The closing day must be between 1 and 31."
+        return False, "O dia de fechamento precisa estar entre 1 e 31."
     if due_day is not None and due is None:
-        return False, "The due day must be between 1 and 31."
+        return False, "O dia de vencimento precisa estar entre 1 e 31."
     with connect() as conn:
         conn.execute("UPDATE banks SET closing_day = ?, due_day = ? WHERE name = ?",
                      (closing, due, name))
-    return True, f"Saved {name}: closes on day {closing}, due on day {due}."
+    return True, f"{name} salvo: fecha dia {closing}, vence dia {due}."
 
 
 def add_card_bank(name: str, closing_day=None, due_day=None) -> tuple[bool, str]:
     """Add a card bank to the catalog; return success and message."""
     name = re.sub(r"\s+", " ", (name or "")).strip()
     if len(name) < 2 or len(name) > 32:
-        return False, "Bank names must be between 2 and 32 characters."
+        return False, "Nomes de banco precisam ter entre 2 e 32 caracteres."
     if not re.fullmatch(r"[\w .&'-]+", name, flags=re.UNICODE):
-        return False, "Use letters, numbers, spaces, periods, apostrophes, or hyphens."
+        return False, "Use letras, números, espaços, pontos, apóstrofos ou hífens."
     closing = _valid_day(closing_day) if closing_day not in (None, "") else None
     due = _valid_day(due_day) if due_day not in (None, "") else None
     record = bank_record(name)
     if record is not None and record["active"] and record["kind"] == "card":
-        return False, f"{name} is already in the bank list."
+        return False, f"{name} já está na lista de bancos."
     with connect() as conn:
         if record is not None:
             conn.execute(
                 "UPDATE banks SET kind='card', active=1,"
                 " closing_day=COALESCE(?, closing_day), due_day=COALESCE(?, due_day)"
                 " WHERE name=?", (closing, due, record["name"]))
-            return True, f"Restored {record['name']} as an active card bank."
+            return True, f"{record['name']} restaurado como cartão ativo."
         conn.execute(
             "INSERT INTO banks (name, kind, closing_day, due_day, active, created_at)"
             " VALUES (?,?,?,?,1,?)", (name, "card", closing, due, now_iso()))
-    return True, f"Added {name} to the card bank list."
+    return True, f"{name} adicionado à lista de cartões."
 
 
 def bank_dependencies(name: str) -> dict:
@@ -1161,14 +1161,14 @@ def rename_card_bank(old: str, new: str) -> tuple[bool, str]:
     used_banks = all_banks()
     record = bank_record(old)
     if old not in used_banks:
-        return False, "That bank is not in Settings."
+        return False, "Esse banco não está nas Configurações."
     new = re.sub(r"\s+", " ", (new or "")).strip()
     if len(new) < 2 or len(new) > 32 or not re.fullmatch(r"[\w .&'-]+", new):
-        return False, "Use a bank name between 2 and 32 characters."
+        return False, "Use um nome de banco entre 2 e 32 caracteres."
     if any(bank.casefold() == new.casefold() and bank != old for bank in used_banks):
-        return False, f"{new} is already in the bank list."
+        return False, f"{new} já está na lista de bancos."
     if new == old:
-        return True, f"{old} is unchanged."
+        return True, f"{old} não mudou."
 
     was_active = record is None or bool(record["active"])
     with connect() as conn:
@@ -1178,8 +1178,8 @@ def rename_card_bank(old: str, new: str) -> tuple[bool, str]:
         for table in ("transactions", "installments", "subscriptions"):
             conn.execute(f"UPDATE {table} SET bank=? WHERE bank=?", (new, old))
         _rewrite_pending_bank(conn, old, new)
-    state = "active bank" if was_active else "archived bank"
-    return True, f"Renamed {old} to {new}; updated its linked records and kept it as an {state}."
+    state = "banco ativo" if was_active else "banco arquivado"
+    return True, f"Renomeado {old} para {new}; registros ligados atualizados e mantido como {state}."
 
 
 def delete_card_bank(name: str, transfer_to: str | None = None) -> tuple[bool, str]:
@@ -1187,11 +1187,11 @@ def delete_card_bank(name: str, transfer_to: str | None = None) -> tuple[bool, s
     active = active_banks()
     record = bank_record(name)
     if name not in used_banks:
-        return False, "That bank is not in Settings."
+        return False, "Esse banco não está nas Configurações."
     if name not in active:
-        return False, f"{name} is already archived; its history is still available."
+        return False, f"{name} já está arquivado; o histórico continua disponível."
     if name in card_banks() and len(card_banks()) <= 1:
-        return False, "At least one card bank must remain configured."
+        return False, "Pelo menos um cartão precisa continuar configurado."
     deps = bank_dependencies(name)
     linked = (deps["transaction_count"] + deps["installment_count"]
               + deps["subscription_count"])
@@ -1204,8 +1204,8 @@ def delete_card_bank(name: str, transfer_to: str | None = None) -> tuple[bool, s
                 " VALUES (?, 'account', 0, ?)", (name, now_iso()))
         else:
             conn.execute("UPDATE banks SET active = 0 WHERE name = ?", (name,))
-    return True, (f"Archived {name}. Kept all {linked} linked record(s) and their "
-                  "original bank attribution for history.")
+    return True, (f"{name} arquivado. Todos os {linked} registro(s) ligado(s) mantidos "
+                  "com o banco original para o histórico.")
 
 
 def mark_bill_paid(bank: str, statement: str, amount_cents: int) -> None:

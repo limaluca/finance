@@ -64,11 +64,11 @@ class Match:
         return self.kind == EXACT
 
     def describe(self) -> str:
-        already = ("already in the system" if self.where == "system"
-                   else "already in this upload batch")
+        already = ("já está no sistema" if self.where == "system"
+                   else "já está neste lote")
         if self.kind == EXACT:
-            return f"Same purchase {already}"
-        return f"Looks like \u201c{self.merchant}\u201d {already}"
+            return f"Mesma compra, {already}"
+        return f"Parece com \u201c{self.merchant}\u201d, {already}"
 
 
 def _fingerprint(occurred_on: str, merchant: str, amount_cents: int,

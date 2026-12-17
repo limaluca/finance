@@ -16,9 +16,9 @@ from . import (categorize as categorize_mod, config, db, dedupe, itau_parser,
 
 UPLOAD_TEMPLATES_SETTING = "enabled_upload_templates"
 UPLOAD_TEMPLATES = {
-    "itau": "Itaú card statement",
-    "inter": "Inter screenshots (notifications and statement list)",
-    "wallet": "Apple Wallet transaction list",
+    "itau": "Fatura do cartão Itaú",
+    "inter": "Capturas do Inter (notificações e lista de fatura)",
+    "wallet": "Lista de transações da Carteira da Apple",
 }
 ALLOWED_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif"}
 
@@ -55,16 +55,16 @@ def ingest_images(items: list[dict], engine: str | None = None,
         payload = item.get("payload") or b""
         name = item.get("original_name") or item.get("filename") or "screenshot"
         if not payload:
-            failures.append(f"{name}: file was empty")
+            failures.append(f"{name}: arquivo vazio")
             continue
         if len(payload) > config.MAX_UPLOAD_BYTES:
             limit = config.MAX_UPLOAD_BYTES // (1024 * 1024)
-            failures.append(f"{name}: larger than {limit} MB")
+            failures.append(f"{name}: maior que {limit} MB")
             continue
 
         suffix = Path(name).suffix.lower() or ".png"
         if suffix not in ALLOWED_SUFFIXES:
-            failures.append(f"{name}: not a PNG/JPG/WEBP/HEIC image")
+            failures.append(f"{name}: não é uma imagem PNG/JPG/WEBP/HEIC")
             continue
 
         config.ensure_dirs()

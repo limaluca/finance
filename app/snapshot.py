@@ -74,7 +74,7 @@ def render_text(view: dict, now: datetime | None = None) -> str:
     blocks = [f"💳 <b>RESUMO</b> — {cardstyles._month_label(view).upper()} · {stamp}"]
 
     summary = [
-        f"{'TOTAL DO MES':<16}{amount(total)}",
+        f"{'TOTAL DO MÊS':<16}{amount(total)}",
         f"{'COMPROMETIDO':<16}{str(pct) + '%' if pct is not None else '—'}",
         f"{'AINDA A PAGAR':<16}{amount(pending)}",
     ]
@@ -91,7 +91,7 @@ def render_text(view: dict, now: datetime | None = None) -> str:
             body.append(line)
         blocks.append("<pre>" + "\n".join(body) + "</pre>")
 
-    composition = ["COMPOSICAO"]
+    composition = ["COMPOSIÇÃO"]
     for label, cents in cardstyles._composition(view):
         share = (cents / total) if total else 0
         composition.append(
@@ -101,7 +101,7 @@ def render_text(view: dict, now: datetime | None = None) -> str:
     months = view.get("installment_months") or []
     if months:
         highest = max((row["cents"] for row in months), default=0) or 1
-        body = ["PROXIMOS MESES"]
+        body = ["PRÓXIMOS MESES"]
         for row in months[:6]:
             name = cardstyles.MONTHS_SHORT[int(row["month"][5:]) - 1].upper()
             body.append(

@@ -1,111 +1,111 @@
 {% extends "base.html" %}
 {% import "_bars.html" as bars %}
-{% block title %}Summary{% endblock %}
-{% block window %}Summary{% endblock %}
+{% block title %}Resumo{% endblock %}
+{% block window %}Resumo{% endblock %}
 
 {% set share = bars.share %}
 
 {% block content %}
 {% include "_bill_reminders.html" %}
-<h1>Summary <span class="muted">&mdash; calendar month {{ month }}</span></h1>
+<h1>Resumo <span class="muted">&mdash; mês de referência {{ month }}</span></h1>
 <p class="hint">
-    Card totals use bill month {{ statement_month }}:
+    Os totais do cartão usam a fatura {{ statement_month }}:
     {% for bank in summary_banks %}{{ bank }} {{ statement_periods[bank] }}{% if not loop.last %}; {% endif %}{% endfor %}.
-    Installments, subscriptions, and fixed bills use calendar <b>{{ month }}</b>.
+    Parcelas, assinaturas e despesas fixas usam o mês de referência <b>{{ month }}</b>.
 </p>
 
 <div class="monthbar">
     <a href="/summary?month={{ prev_month }}">&laquo; {{ prev_month }}</a>
     <span class="current">{{ month }}</span>
     <a href="/summary?month={{ next_month }}">{{ month_title(next_month) }} &raquo;</a>
-    {% if not is_current_month %}<a href="/summary"><b>back to this month</b></a>{% endif %}
+    {% if not is_current_month %}<a href="/summary"><b>voltar para este mês</b></a>{% endif %}
     <span class="spacer"></span>
     <form method="get" action="/summary" class="form-row">
-        <label>Jump to
+        <label>Ir para
             <select name="month" onchange="this.form.submit()">
                 {% for m in months %}
                 <option value="{{ m }}" {% if m == month %}selected{% endif %}>{{ m }}</option>
                 {% endfor %}
             </select>
         </label>
-        <noscript><button type="submit">Go</button></noscript>
+        <noscript><button type="submit">Ir</button></noscript>
     </form>
 </div>
 
 <div class="cards summary-card-row">
     <a class="card big" href="/?statement={{ month }}">
-        <span class="label">Building card bills + {{ month }} commitments</span>
+        <span class="label">Faturas abertas + compromissos de {{ month }}</span>
         <span class="value">{{ money(monthly_total) }}</span>
     </a>
     {% for bank in summary_banks %}
     <a class="card" href="/?statement={{ statement_month }}&amp;bank={{ bank | urlencode }}">
-        <span class="label">{{ bank }} statement &mdash; {{ statement_month }}</span>
+        <span class="label">Fatura {{ bank }} &mdash; {{ statement_month }}</span>
         <span class="value">{{ money(itau_total if bank == 'Itaú' else card_spending_by_bank[bank]) }}</span>
-        <span class="label">{{ card_counts[bank] }} operations &middot; purchases {{ money(card_spending_by_bank[bank]) }}</span>
+        <span class="label">{{ card_counts[bank] }} operações &middot; compras {{ money(card_spending_by_bank[bank]) }}</span>
         <span class="label">{{ statement_periods[bank] }}</span>
         {% if bank == 'Itaú' and itau_installments %}
-        <span class="label">Includes {{ money(itau_installments) }} in installments</span>
+        <span class="label">Inclui {{ money(itau_installments) }} em parcelas</span>
         {% endif %}
         {% if bank_bill_totals[bank] is not none %}
         {% set difference = bank_bill_totals[bank] - (itau_total if bank == 'Itaú' else card_spending_by_bank[bank]) %}
         {% if difference | abs > 1000 %}
-        <span class="label">Difference from purchases + installments: {{ money(difference) }}</span>
+        <span class="label">Diferença em relação a compras + parcelas: {{ money(difference) }}</span>
         {% endif %}
         {% endif %}
     </a>
     {% endfor %}
     <a class="card" href="/installments?month={{ month }}">
-        <span class="label">Installments</span>
+        <span class="label">Parcelas</span>
         <span class="value">{{ money(installments.monthly_cents) }}</span>
-        <span class="label">{{ installments.due_count }} plan(s) due</span>
+        <span class="label">{{ installments.due_count }} plano(s) no mês</span>
     </a>
     <a class="card" href="/subscriptions">
-        <span class="label">Subscriptions</span>
+        <span class="label">Assinaturas</span>
         <span class="value">{{ money(subscriptions.monthly_cents) }}</span>
     </a>
     <a class="card" href="/fixed?month={{ month }}">
-        <span class="label">Fixed expenses</span>
+        <span class="label">Despesas fixas</span>
         <span class="value">{{ money(fixed.monthly_cents) }}</span>
         <span class="label">
-            {%- if fixed.count %}{{ money(fixed.pending_cents) }} still pending
-            {%- else %}none set up{% endif -%}
+            {%- if fixed.count %}{{ money(fixed.pending_cents) }} ainda pendente
+            {%- else %}nenhuma cadastrada{% endif -%}
         </span>
     </a>
 </div>
 
-<h2>Where the money goes</h2>
+<h2>Para onde vai o dinheiro</h2>
 <table class="grid">
     <thead>
-        <tr><th>Bucket</th><th class="num">Amount</th><th>Share</th><th></th></tr>
+        <tr><th>Grupo</th><th class="num">Valor</th><th>Participação</th><th></th></tr>
     </thead>
     <tbody>
         <tr>
-            <td><b>Card expenses</b> <span class="muted">{{ card_count }} charge(s) from building statements; {{ money(subscription_spending_by_bank.values() | sum) }} marked subscription charge(s) are counted below.</span></td>
+            <td><b>Gastos no cartão</b> <span class="muted">{{ card_count }} cobrança(s) das faturas abertas; {{ money(subscription_spending_by_bank.values() | sum) }} em cobrança(s) marcadas como assinatura são contadas abaixo.</span></td>
             <td class="num">{{ money(card_expenses_for_total) }}</td>
             <td>{{ share(card_expenses_for_total, monthly_total) }}</td>
             <td class="num">{% for bank in summary_banks %}<a href="/?statement={{ statement_month }}&amp;bank={{ bank | urlencode }}">{{ bank }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</td>
         </tr>
         <tr>
-            <td><b>Installments</b> <span class="muted">{{ installments.due_count }} plan(s) due</span></td>
+            <td><b>Parcelas</b> <span class="muted">{{ installments.due_count }} plano(s) no mês</span></td>
             <td class="num">{{ money(installments.monthly_cents) }}</td>
             <td>{{ share(installments.monthly_cents, monthly_total) }}</td>
-            <td class="num"><a href="/installments?month={{ month }}">see all</a></td>
+            <td class="num"><a href="/installments?month={{ month }}">ver todas</a></td>
         </tr>
         <tr>
-            <td><b>Subscriptions</b> <span class="muted">{{ subscriptions.count }} active</span></td>
+            <td><b>Assinaturas</b> <span class="muted">{{ subscriptions.count }} ativa(s)</span></td>
             <td class="num">{{ money(subscriptions.monthly_cents) }}</td>
             <td>{{ share(subscriptions.monthly_cents, monthly_total) }}</td>
-            <td class="num"><a href="/subscriptions">see all</a></td>
+            <td class="num"><a href="/subscriptions">ver todas</a></td>
         </tr>
         <tr>
-            <td><b>Fixed expenses</b>
+            <td><b>Despesas fixas</b>
                 <span class="muted">
-                    {%- if fixed.count %}{{ fixed.paid_count }} of {{ fixed.count }} paid
-                    {%- else %}none yet{% endif -%}
+                    {%- if fixed.count %}{{ fixed.paid_count }} de {{ fixed.count }} pagas
+                    {%- else %}nada ainda{% endif -%}
                 </span></td>
             <td class="num">{{ money(fixed.monthly_cents) }}</td>
             <td>{{ share(fixed.monthly_cents, monthly_total) }}</td>
-            <td class="num"><a href="/fixed?month={{ month }}">see all</a></td>
+            <td class="num"><a href="/fixed?month={{ month }}">ver todas</a></td>
         </tr>
     </tbody>
     <tfoot>
@@ -118,30 +118,30 @@
 </table>
 
 <p class="hint">
-    Installments, subscriptions, and fixed bills total
-    <b>{{ money(committed_total) }}</b> for calendar {{ month }}. Card statement values
-    above are for the bills currently building.
+    Parcelas, assinaturas e despesas fixas somam
+    <b>{{ money(committed_total) }}</b> no mês de referência {{ month }}. Os valores de fatura
+    acima são das faturas abertas.
     {% if installments.pending_cents %}
-    Installments still owe <b>{{ money(installments.pending_cents) }}</b> across
-    {{ installments.pending_installments }} installment(s) after this month.
+    As parcelas ainda devem <b>{{ money(installments.pending_cents) }}</b> em
+    {{ installments.pending_installments }} parcela(s) depois deste mês.
     {% endif %}
     {% if installments.next_month_cents != installments.monthly_cents %}
-    Next month their share becomes <b>{{ money(installments.next_month_cents) }}</b>
-    {%- if installments.finished_count or installments.finishing_now %} as finished plans
-    drop off{% endif %}.
+    No próximo mês a parte delas passa a <b>{{ money(installments.next_month_cents) }}</b>
+    {%- if installments.finished_count or installments.finishing_now %} conforme planos terminam
+    {% endif %}.
     {% endif %}
 </p>
 
 <div class="two-up">
 {% if top_categories %}
 <div>
-    <h2>Top categories <span class="muted">building card bills</span></h2>
+    <h2>Principais categorias <span class="muted">faturas abertas</span></h2>
     <table class="grid">
-        <thead><tr><th>Category</th><th class="num">Total</th></tr></thead>
+        <thead><tr><th>Categoria</th><th class="num">Valor</th></tr></thead>
         <tbody>
         {% for row in top_categories %}
             <tr>
-                <td>{{ row.category }}</td>
+                <td>{{ row.category | cat }}</td>
                 <td class="num">{{ money(row.total) }}</td>
             </tr>
         {% endfor %}
@@ -152,9 +152,9 @@
 
 {% if top_merchants %}
 <div>
-    <h2>Top merchants <span class="muted">building card bills</span></h2>
+    <h2>Principais estabelecimentos <span class="muted">faturas abertas</span></h2>
     <table class="grid">
-        <thead><tr><th>Merchant</th><th class="num">Times</th><th class="num">Total</th></tr></thead>
+        <thead><tr><th>Estabelecimento</th><th class="num">Vezes</th><th class="num">Valor</th></tr></thead>
         <tbody>
         {% for row in top_merchants %}
             <tr>
@@ -170,4 +170,4 @@
 </div>
 {% endblock %}
 
-{% block status %}{{ month }} &middot; {{ money(monthly_total) }} total{% endblock %}
+{% block status %}{{ month }} &middot; total {{ money(monthly_total) }}{% endblock %}

@@ -1,21 +1,21 @@
 {% extends "base.html" %}
-{% block title %}Edit Subscription{% endblock %}
-{% block window %}Edit Subscription{% endblock %}
+{% block title %}Editar assinatura{% endblock %}
+{% block window %}Editar assinatura{% endblock %}
 
 {% block content %}
-<h1>Edit subscription</h1>
+<h1>Editar assinatura</h1>
 
 <fieldset>
-    <legend>Details</legend>
+    <legend>Detalhes</legend>
     <form method="post" action="/subscriptions/{{ item.id }}/edit">
         <div class="form-row">
-            <label>Subscription
+            <label>Assinatura
                 <input type="text" name="description" size="24"
                        value="{{ item.description }}" required></label>
-            <label>Per month
+            <label>Por mês
                 <input type="text" name="monthly" size="10"
                        value="{{ '%.2f' | format(item.monthly_cents / 100) }}" required></label>
-            <label>Bank
+            <label>Banco
                 <select name="bank">
                     {% for b in banks %}
                     <option value="{{ b }}" {% if b == item.bank %}selected{% endif %}>{{ b }}</option>
@@ -24,23 +24,23 @@
             </label>
         </div>
         <p>
-            <button type="submit">Save changes</button>
-            <a href="/subscriptions">Cancel</a>
+            <button type="submit">Salvar alterações</button>
+            <a href="/subscriptions">Cancelar</a>
         </p>
     </form>
 </fieldset>
 
 <p class="hint">
-    That is {{ money(item.monthly_cents * 12) }} a year.
+    Isso dá {{ money(item.monthly_cents * 12) }} por ano.
 </p>
 
 <fieldset>
-    <legend>Danger zone</legend>
+    <legend>Zona de risco</legend>
     <form method="post" action="/subscriptions/{{ item.id }}/delete"
-          onsubmit="return confirm('Remove this subscription?')">
-        <button type="submit">Delete this subscription</button>
+          onsubmit="return confirm('Remover esta assinatura?')">
+        <button type="submit">Excluir esta assinatura</button>
     </form>
 </fieldset>
 {% endblock %}
 
-{% block status %}Editing subscription #{{ item.id }}{% endblock %}
+{% block status %}Editando assinatura #{{ item.id }}{% endblock %}

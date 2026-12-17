@@ -1,24 +1,24 @@
 {% extends "base.html" %}
 {% import "_bars.html" as bars %}
-{% block title %}Spending{% endblock %}
-{% block window %}Spending{% endblock %}
+{% block title %}Gastos{% endblock %}
+{% block window %}Gastos{% endblock %}
 
 {% block content %}
 {% include "_bill_reminders.html" %}
-<h1>Credit card spending</h1>
+<h1>Gastos no cartão</h1>
 
 <div class="cards">
     <div class="card big">
         <span class="label">
-            {% if is_building_statement %}Building now{% else %}Selected statement{% endif %}
+            {% if is_building_statement %}Fatura aberta{% else %}Fatura selecionada{% endif %}
             &mdash; {{ displayed_statement }}
         </span>
         <span class="value">{{ money(spending) }}</span>
-        <span class="label">Purchases {{ selected_period }}</span>
-        {% if credits %}<span class="label">{{ money(credits) }} refunds</span>{% endif %}
+        <span class="label">Compras {{ selected_period }}</span>
+        {% if credits %}<span class="label">{{ money(credits) }} em estornos</span>{% endif %}
     </div>
     <div class="card">
-        <span class="label">Transactions</span>
+        <span class="label">Lançamentos</span>
         <span class="value">{{ total_count }}</span>
     </div>
 </div>
@@ -28,126 +28,126 @@
     <span class="current">{{ displayed_statement }}</span>
     <a href="/?statement={{ following_statement }}">{{ following_statement }} &raquo;</a>
     {% if displayed_statement != building_statement %}
-    <a href="/?statement={{ building_statement }}"><b>back to building bill</b></a>
+    <a href="/?statement={{ building_statement }}"><b>voltar para a fatura aberta</b></a>
     {% endif %}
 </div>
 
-<p class="hint">Manage banks and statement cutoffs in <a href="/settings"><b>Settings</b></a>.</p>
+<p class="hint">Gerencie bancos e fechamentos de fatura em <a href="/settings"><b>Configurações</b></a>.</p>
 
 <details class="fieldset-toggle">
-    <summary>Spending limit</summary>
+    <summary>Limite de gastos</summary>
     {% if spend_limit %}
     <div class="cards">
         <div class="card big">
-            <span class="label">You can spend per day</span>
+            <span class="label">Você pode gastar por dia</span>
             <span class="value">{{ money(spend_limit.per_day_cents) }}</span>
             <span class="label">
-                {%- if spend_limit.expired %}the limit ran out on {{ spend_limit.until }}
-                {%- else %}for {{ spend_limit.days_left }} more day(s){% endif -%}
+                {%- if spend_limit.expired %}o limite acabou em {{ spend_limit.until }}
+                {%- else %}por mais {{ spend_limit.days_left }} dia(s){% endif -%}
             </span>
         </div>
         <div class="card">
-            <span class="label">Still to spend</span>
+            <span class="label">Ainda disponível</span>
             <span class="value">{{ money(spend_limit.remaining_cents) }}</span>
-            <span class="label">of {{ money(spend_limit.limit_cents) }} until {{ spend_limit.until }}</span>
+            <span class="label">de {{ money(spend_limit.limit_cents) }} até {{ spend_limit.until }}</span>
         </div>
         <div class="card">
-            <span class="label">Spent since {{ spend_limit.start }}</span>
+            <span class="label">Gasto desde {{ spend_limit.start }}</span>
             <span class="value">{{ money(spend_limit.spent_cents) }}</span>
-            <span class="label">{{ money(spend_limit.spent_today_cents) }} of it today</span>
+            <span class="label">{{ money(spend_limit.spent_today_cents) }} disso hoje</span>
         </div>
     </div>
 
     <p>{{ bars.amounts(spend_limit.spent_cents, spend_limit.limit_cents,
                        money(spend_limit.spent_cents), money(spend_limit.limit_cents),
-                       'done' if spend_limit.over else '') }}</p>
+                       'concluído' if spend_limit.over else '') }}</p>
 
     {% if spend_limit.over %}
     <div class="alert">
-        <b>Past the limit by {{ money(-spend_limit.remaining_cents) }}.</b>
-        Nothing left to spread over the
-        {{ spend_limit.days_left }} day(s) to {{ spend_limit.until }}.
+        <b>Passou do limite em {{ money(-spend_limit.remaining_cents) }}.</b>
+        Não sobra nada para distribuir pelos
+        {{ spend_limit.days_left }} dia(s) até {{ spend_limit.until }}.
     </div>
     {% elif spend_limit.expired %}
     <div class="notice">
-        This limit only covered up to {{ spend_limit.until }}. Set a new one below.
+        Este limite cobriu só até {{ spend_limit.until }}. Defina um novo abaixo.
     </div>
     {% elif spend_limit.left_today_cents < 0 %}
     <div class="notice" style="background:#fff3cd">
-        Today is {{ money(-spend_limit.left_today_cents) }} over its
-        {{ money(spend_limit.per_day_cents) }} slice. Tomorrow's allowance drops
-        to make up for it.
+        Hoje está {{ money(-spend_limit.left_today_cents) }} acima da cota de
+        {{ money(spend_limit.per_day_cents) }}. A cota de amanhã diminui
+        para compensar.
     </div>
     {% else %}
     <p class="hint">
-        {{ money(spend_limit.left_today_cents) }} of today's
-        {{ money(spend_limit.per_day_cents) }} is still unspent.
+        {{ money(spend_limit.left_today_cents) }} de hoje
+        ({{ money(spend_limit.per_day_cents) }}) ainda não foi gasto.
     </p>
     {% endif %}
     {% endif %}
 
     <form method="post" action="/spending-limit" class="form-row">
-        <label>{% if spend_limit %}New limit{% else %}I can still spend{% endif %}
+        <label>{% if spend_limit %}Novo limite{% else %}Ainda posso gastar{% endif %}
             <input type="text" name="limit" size="10" placeholder="300,00" required></label>
-        <label>and it has to last until
+        <label>e precisa durar até
             <input type="date" name="until" value="{{ spend_limit.until if spend_limit else month_end }}" required></label>
-        <button type="submit">{% if spend_limit %}Replace the limit{% else %}Work out my daily budget{% endif %}</button>
-        <span class="hint">Purchases already on the list do not eat into it; new ones do.</span>
+        <button type="submit">{% if spend_limit %}Substituir o limite{% else %}Calcular meu orçamento diário{% endif %}</button>
+        <span class="hint">Compras que já estão na lista não consomem o limite; as novas consomem.</span>
     </form>
     {% if spend_limit %}
     <form method="post" action="/spending-limit/clear"
-          onsubmit="return confirm('Remove the spending limit?')">
-        <button type="submit">Remove the limit</button>
+          onsubmit="return confirm('Remover o limite de gastos?')">
+        <button type="submit">Remover o limite</button>
     </form>
     {% endif %}
 </details>
 
 <fieldset>
-    <legend>Filter</legend>
+    <legend>Filtro</legend>
     <form method="get" action="/" class="form-row">
-        <label>Statement (bill month)
+        <label>Fatura (mês da fatura)
             <select name="statement">
                 {% for m in statements %}
                 <option value="{{ m }}" {% if m == selected_statement %}selected{% endif %}>{{ m }}</option>
                 {% endfor %}
             </select>
         </label>
-        <label>Category
+        <label>Categoria
             <select name="category">
-                <option value="">All categories</option>
+                <option value="">Todas as categorias</option>
                 {% for c in filter_categories %}
-                <option value="{{ c }}" {% if c == selected_category %}selected{% endif %}>{{ c }}</option>
+                <option value="{{ c }}" {% if c == selected_category %}selected{% endif %}>{{ c | cat }}</option>
                 {% endfor %}
             </select>
         </label>
-        <label>Bank
+        <label>Banco
             <select name="bank">
-                <option value="">All banks</option>
-                {% for b in bank_filters %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}{% if b not in active_banks %} (archived){% endif %}</option>{% endfor %}
+                <option value="">Todos os bancos</option>
+                {% for b in bank_filters %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}{% if b not in active_banks %} (arquivado){% endif %}</option>{% endfor %}
             </select>
         </label>
-        <label>Merchant <input type="text" name="q" value="{{ search }}" size="18"></label>
+        <label>Estabelecimento <input type="text" name="q" value="{{ search }}" size="18"></label>
         <input type="hidden" name="sort" value="{{ sort }}">
         <input type="hidden" name="dir" value="{{ direction }}">
-        <button type="submit">Apply</button>
-        <a href="/">Clear</a>
+        <button type="submit">Aplicar</button>
+        <a href="/">Limpar</a>
         <a href="/export.csv{% if export_query %}?{{ export_query }}{% endif %}">
-            <b>Export CSV</b></a>
-        <span class="hint">({{ total_count }} row(s){% if selected_statement or selected_category or search %} as filtered{% endif %})</span>
+            <b>Exportar CSV</b></a>
+        <span class="hint">({{ total_count }} linha(s){% if selected_statement or selected_category or search %} conforme filtro{% endif %})</span>
     </form>
 </fieldset>
 
 {% if totals %}
-<h2>By category</h2>
+<h2>Por categoria</h2>
 <table class="grid">
     <thead>
-        <tr><th>Category</th><th class="num">Items</th><th class="num">Total</th><th>Share</th></tr>
+        <tr><th>Categoria</th><th class="num">Itens</th><th class="num">Total</th><th>Participação</th></tr>
     </thead>
     <tbody>
     {% set grand = totals | sum(attribute='total') %}
     {% for row in totals %}
         <tr>
-            <td><a href="/?category={{ row.category | urlencode }}{% if selected_statement %}&statement={{ selected_statement }}{% endif %}">{{ row.category }}</a></td>
+            <td><a href="/?category={{ row.category | urlencode }}{% if selected_statement %}&statement={{ selected_statement }}{% endif %}">{{ row.category | cat }}</a></td>
             <td class="num">{{ row.n }}</td>
             <td class="num">{{ money(row.total) }}</td>
             <td>{{ bars.share(row.total, grand) }}</td>
@@ -158,42 +158,42 @@
 {% endif %}
 {% if recurring_other_count %}
 <p><a class="action-button" href="/recurring-categories?month={{ building_statement }}">
-    Categorize recurring “Other” purchases ({{ recurring_other_count }} vendor(s))
+    Categorizar compras recorrentes em “Outros” ({{ recurring_other_count }} estabelecimento(s))
 </a></p>
 {% endif %}
 
-<h2>Transactions</h2>
+<h2>Lançamentos</h2>
 {% if transactions %}
 <form method="post" action="/transactions/bulk-edit" id="bulkform"
       onsubmit="return confirmBulk()">
 <input type="hidden" name="return_to" value="{{ return_to }}">
 
 <div class="toolbar">
-    <button type="button" id="bulktoggle" onclick="toggleBulk()">Edit multiple rows</button>
+    <button type="button" id="bulktoggle" onclick="toggleBulk()">Editar várias linhas</button>
     <span id="bulkpanel" class="bulk-panel" hidden>
-        <b id="bulkcount">0 selected</b>
-        <button type="button" onclick="tickAll(true)">Tick all</button>
-        <button type="button" onclick="tickAll(false)">Untick all</button>
-        &nbsp;category
+        <b id="bulkcount">0 selecionadas</b>
+        <button type="button" onclick="tickAll(true)">Marcar todas</button>
+        <button type="button" onclick="tickAll(false)">Desmarcar todas</button>
+        &nbsp;categoria
         <select name="bulk_category">
-            <option value="">-- leave as is --</option>
-            {% for c in all_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+            <option value="">-- manter --</option>
+            {% for c in all_categories %}<option value="{{ c }}">{{ c | cat }}</option>{% endfor %}
         </select>
-        &nbsp;<label>date <input type="date" name="bulk_date"></label>
-        &nbsp;bank
+        &nbsp;<label>data <input type="date" name="bulk_date"></label>
+        &nbsp;banco
         <select name="bulk_bank">
-            <option value="">-- leave as is --</option>
+            <option value="">-- manter --</option>
             {% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
         </select>
-        <button type="submit"><b>Apply to selected</b></button>
+        <button type="submit"><b>Aplicar às selecionadas</b></button>
     </span>
-    <span class="hint">Click a column heading to sort. Click it again to reverse.</span>
+    <span class="hint">Clique no título da coluna para ordenar. Clique de novo para inverter.</span>
 </div>
 
 {% macro header(key, label, extra='') -%}
     {%- set link = sort_links[key] -%}
     <th class="sortable {{ extra }} {{ 'sorted' if link.active }}">
-        <a href="{{ link.url }}" title="Sort by {{ label | lower }}">{{ label }}<span
+        <a href="{{ link.url }}" title="Ordenar por {{ label | lower }}">{{ label }}<span
             class="arrow">{{ link.arrow }}</span></a>
     </th>
 {%- endmacro %}
@@ -202,12 +202,12 @@
     <thead>
         <tr>
             <th class="pick" hidden><input type="checkbox" onclick="tickAll(this.checked)"
-                title="Tick every row"></th>
-            {{ header('date', 'Date') }}
-            {{ header('weekday', 'Day') }}
-            {{ header('merchant', 'Merchant') }}
-            {{ header('category', 'Category') }}
-            {{ header('amount', 'Amount', 'num') }}
+                title="Marcar todas as linhas"></th>
+            {{ header('date', 'Data') }}
+            {{ header('weekday', 'Dia') }}
+            {{ header('merchant', 'Estabelecimento') }}
+            {{ header('category', 'Categoria') }}
+            {{ header('amount', 'Valor', 'num') }}
             <th></th>
         </tr>
     </thead>
@@ -220,11 +220,11 @@
             </td>
             <td>{{ tx.occurred_on }}</td>
             <td title="{{ weekday_long(tx.occurred_on) }}">{{ weekday(tx.occurred_on) }}</td>
-            <td>{{ tx.merchant }}{% if tx.is_subscription %} <span class="badge">subscription</span>{% endif %}</td>
-            <td>{{ tx.category }}</td>
+            <td>{{ tx.merchant }}{% if tx.is_subscription %} <span class="badge">assinatura</span>{% endif %}</td>
+            <td>{{ tx.category | cat }}</td>
             <td class="num {{ 'credit' if tx.amount_cents < 0 else 'debit' }}">{{ money(tx.amount_cents, tx.currency) }}</td>
             <td class="num">
-                <a href="/transactions/{{ tx.id }}/edit">edit</a>
+                <a href="/transactions/{{ tx.id }}/edit">editar</a>
             </td>
         </tr>
     {% endfor %}
@@ -234,9 +234,9 @@
 
 {% if remaining_count %}
 <div class="toolbar">
-    <a href="{{ more_url }}"><b>Show {{ next_batch }} more</b></a>
-    <span class="hint">{{ shown_count }} of {{ total_count }} shown &middot;
-        <a href="{{ all_url }}">show all {{ total_count }}</a></span>
+    <a href="{{ more_url }}"><b>Mostrar mais {{ next_batch }}</b></a>
+    <span class="hint">{{ shown_count }} de {{ total_count }} exibidas &middot;
+        <a href="{{ all_url }}">mostrar todas ({{ total_count }})</a></span>
 </div>
 {% endif %}
 <script>
@@ -246,7 +246,7 @@ function toggleBulk() {
     var on = document.getElementById('bulkpanel').hidden;
     document.getElementById('bulkpanel').hidden = !on;
     document.getElementById('bulktoggle').textContent =
-        on ? 'Cancel multi-edit' : 'Edit multiple rows';
+        on ? 'Cancelar edição múltipla' : 'Editar várias linhas';
     document.querySelectorAll('#bulkform .pick').forEach(function (cell) {
         cell.hidden = !on;
     });
@@ -260,7 +260,7 @@ function tickAll(state) {
 
 function updateCount() {
     var n = document.querySelectorAll('#bulkform input[name="tx_ids"]:checked').length;
-    document.getElementById('bulkcount').textContent = n + ' selected';
+    document.getElementById('bulkcount').textContent = n + ' selecionadas';
 }
 
 function confirmBulk() {
@@ -268,43 +268,43 @@ function confirmBulk() {
     var category = document.querySelector('#bulkform select[name="bulk_category"]').value;
     var day = document.querySelector('#bulkform input[name="bulk_date"]').value;
     var bank = document.querySelector('#bulkform select[name="bulk_bank"]').value;
-    if (!n) { alert('Tick the rows you want to change first.'); return false; }
-    if (!category && !day && !bank) { alert('Pick a category, a date, a bank, or a combination.'); return false; }
+    if (!n) { alert('Marque primeiro as linhas que quer alterar.'); return false; }
+    if (!category && !day && !bank) { alert('Escolha categoria, data, banco, ou uma combinação.'); return false; }
     var changes = [];
-    if (category) { changes.push('category "' + category + '"'); }
-    if (day) { changes.push('date ' + day); }
-    if (bank) { changes.push('bank ' + bank); }
-    return confirm('Change ' + n + ' transaction(s) to ' + changes.join(' and ') + '?');
+    if (category) { changes.push('categoria "' + category + '"'); }
+    if (day) { changes.push('data ' + day); }
+    if (bank) { changes.push('banco ' + bank); }
+    return confirm('Alterar ' + n + ' lançamento(s) para ' + changes.join(' e ') + '?');
 }
 </script>
 {% else %}
-<p class="muted">Nothing here yet. <a href="/upload">Import a screenshot</a> to get started,
-or add a row by hand below.</p>
+<p class="muted">Nada aqui ainda. <a href="/upload">Importe uma captura</a> para começar,
+ou adicione uma linha manualmente abaixo.</p>
 {% endif %}
 
 <details>
-    <summary>Add a transaction manually</summary>
+    <summary>Adicionar lançamento manualmente</summary>
     <fieldset>
-        <legend>New transaction</legend>
+        <legend>Novo lançamento</legend>
         <form method="post" action="/transactions/new" class="form-row">
-            <label>Date <input type="date" name="date" value="{{ today }}" required></label>
-            <label>Time <input type="time" name="time"></label>
-            <label>Card <select name="bank" required>
+            <label>Data <input type="date" name="date" value="{{ today }}" required></label>
+            <label>Hora <input type="time" name="time"></label>
+            <label>Cartão <select name="bank" required>
                 <option value="">— escolha o cartão —</option>
                 {% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
             </select></label>
-            <label>Merchant <input type="text" name="merchant" size="24" required></label>
-            <label>Amount <input type="text" name="amount" size="10" placeholder="24,90" required></label>
-            <label>Category
+            <label>Estabelecimento <input type="text" name="merchant" size="24" required></label>
+            <label>Valor <input type="text" name="amount" size="10" placeholder="24,90" required></label>
+            <label>Categoria
                 <select name="category">
-                    <option value="">(guess it for me)</option>
-                    {% for c in all_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                    <option value="">(adivinhar para mim)</option>
+                    {% for c in all_categories %}<option value="{{ c }}">{{ c | cat }}</option>{% endfor %}
                 </select>
             </label>
-            <button type="submit">Add</button>
+            <button type="submit">Adicionar</button>
         </form>
     </fieldset>
 </details>
 {% endblock %}
 
-{% block status %}{{ shown_count }} of {{ total_count }} row(s) shown{% if selected_statement %} for {{ selected_statement }} statement{% endif %}{% if spend_limit and not spend_limit.expired %} &middot; {{ money(spend_limit.per_day_cents) }}/day left{% endif %}{% endblock %}
+{% block status %}{{ shown_count }} de {{ total_count }} linha(s) exibidas{% if selected_statement %} na fatura {{ selected_statement }}{% endif %}{% if spend_limit and not spend_limit.expired %} &middot; restam {{ money(spend_limit.per_day_cents) }}/dia{% endif %}{% endblock %}

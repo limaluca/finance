@@ -1,68 +1,68 @@
 {% extends "base.html" %}
-{% block title %}Confirm Import{% endblock %}
-{% block window %}Confirm Import{% endblock %}
+{% block title %}Confirmar importação{% endblock %}
+{% block window %}Confirmar importação{% endblock %}
 
 {% block content %}
-<h1>Confirm before saving</h1>
+<h1>Confirme antes de salvar</h1>
 
 <fieldset>
-    <legend>Card for this batch</legend>
+    <legend>Cartão deste lote</legend>
     {% if batch_card %}
-    <p>Every row below is on <b>{{ batch_card }}</b>. Change it here if the screenshots
-    were taken on a different card.</p>
+    <p>Todas as linhas abaixo estão em <b>{{ batch_card }}</b>. Troque aqui se as capturas
+    foram feitas em outro cartão.</p>
     {% else %}
-    <p><b>Choose the card first.</b> Nothing from this batch can be saved until a card is set.</p>
+    <p><b>Escolha o cartão primeiro.</b> Nada deste lote pode ser salvo enquanto um cartão não for definido.</p>
     {% endif %}
     <form method="post" action="/confirm/{{ batch_id }}/card" class="form-row">
-        <label>Card
+        <label>Cartão
             <select name="card" required>
-                <option value="">— choose a card —</option>
+                <option value="">— escolha um cartão —</option>
                 {% for b in card_choices %}<option value="{{ b }}" {% if b == batch_card %}selected{% endif %}>{{ b }}</option>{% endfor %}
             </select>
         </label>
-        <button type="submit">Apply to all rows</button>
+        <button type="submit">Aplicar a todas as linhas</button>
     </form>
 </fieldset>
-<p>Read {{ records|length }} file(s) and found {{ rows|length }} purchase(s).
-Nothing below is in your spending list yet. Keep regular charges as expenses, or mark a charge as a subscription. Subscription charges stay in transaction history and bill reconciliation, but are excluded from regular expense totals. New marked subscriptions remain unlinked until you review them on the Subscriptions page.</p>
+<p>Lemos {{ records|length }} arquivo(s) e encontramos {{ rows|length }} compra(s).
+Nada abaixo está na sua lista de gastos ainda. Mantenha cobranças regulares como despesas, ou marque uma cobrança como assinatura. Cobranças marcadas como assinatura ficam no histórico e na conferência de fatura, mas saem dos gastos regulares. Assinaturas novas ficam sem vínculo até você revisar na página de Assinaturas.</p>
 
 {% if blocked %}
 <div class="alert">
-    <b>{{ blocked }} row(s) are already in your spending list</b> and cannot be added
-    again. This is an exact match: same calendar date, canonical merchant name, and
-    amount to the cent. Exact matches are locked below.
+    <b>{{ blocked }} linha(s) já estão na sua lista de gastos</b> e não podem ser adicionadas
+    de novo. É uma correspondência exata: mesma data, mesmo estabelecimento e
+    valor no centavo. Correspondências exatas ficam travadas abaixo.
 </div>
 {% endif %}
 {% if likely %}
 <div class="notice" style="background:#fff3cd">
-    <b>{{ likely }} row(s) look like something you already have</b> (same date and
-    amount, similar merchant). This is a warning, not a confirmed duplicate. Merchant
-    names are considered similar when one looks truncated, they share a distinctive
-    first word, or at least half of their normalized words overlap. These rows remain
-    editable; use <b>View match</b> beside a warning to compare the saved expense.
+    <b>{{ likely }} linha(s) parecem algo que você já tem</b> (mesma data e
+    valor, estabelecimento parecido). É um aviso, não uma duplicata confirmada. Nomes
+    são parecidos quando um parece truncado, compartilham uma primeira palavra
+    distintiva, ou pelo menos metade das palavras normalizadas coincide. Estas linhas continuam
+    editáveis; use <b>Ver correspondência</b> ao lado do aviso para comparar o gasto salvo.
 </div>
 {% endif %}
 {% if undated %}
 <div class="notice" style="background:#fff3cd">
-    <b>{{ undated }} row(s) have an inferred date.</b> The reader uses the next visible
-    date header (one day later for rows above it), or matches the same purchase in an
-    adjacent screenshot when possible. Unresolved dates are not treated as duplicates.
-    Check these dates before ticking the rows.
+    <b>{{ undated }} linha(s) têm data inferida.</b> O leitor usa o próximo cabeçalho de
+    data visível (um dia depois para linhas acima dele), ou casa a mesma compra numa
+    captura vizinha quando possível. Datas não resolvidas não contam como duplicata.
+    Confira estas datas antes de marcar as linhas.
 </div>
 {% endif %}
 
 <form method="post" action="/confirm/{{ batch_id }}" id="confirm-form">
 <div class="toolbar">
-    <button type="button" onclick="setAll(true)">Tick all</button>
-    <button type="button" onclick="setAll(false)">Untick all</button>
+    <button type="button" onclick="setAll(true)">Marcar todas</button>
+    <button type="button" onclick="setAll(false)">Desmarcar todas</button>
     <span id="tally" class="tally"></span>
 </div>
 
 <table class="grid">
     <thead>
         <tr>
-            <th>Keep</th><th>Date</th><th>Time</th><th>Merchant</th>
-            <th>Bank</th><th>Category</th><th class="num">Amount</th><th>From</th>
+            <th>Manter</th><th>Data</th><th>Hora</th><th>Estabelecimento</th>
+            <th>Cartão</th><th>Categoria</th><th class="num">Valor</th><th>De</th>
         </tr>
     </thead>
     <tbody>
@@ -77,9 +77,9 @@ Nothing below is in your spending list yet. Keep regular charges as expenses, or
                        data-amount="{{ '%.2f' | format(row.amount_cents / 100) }}"
                        {% if locked %}disabled{% endif %}
                        {% if not locked and not warn and not needs_date and not row.is_subscription %}checked{% endif %}>
-                {% if locked %}<br><span class="badge dup">duplicate</span>{% endif %}
-                {% if warn %}<br><span class="badge warn">maybe dup</span>{% endif %}
-                {% if needs_date %}<br><span class="badge warn">check date</span>{% endif %}
+                {% if locked %}<br><span class="badge dup">duplicado</span>{% endif %}
+                {% if warn %}<br><span class="badge warn">talvez duplicado</span>{% endif %}
+                {% if needs_date %}<br><span class="badge warn">conferir data</span>{% endif %}
             </td>
             <td><input class="date" type="date" name="date_{{ i }}" value="{{ row.occurred_on }}"></td>
             <td><input class="time" type="time" name="time_{{ i }}" value="{{ row.occurred_time or '' }}"></td>
@@ -92,34 +92,34 @@ Nothing below is in your spending list yet. Keep regular charges as expenses, or
                     <button type="button" class="subscription-toggle{% if row.is_subscription %} active{% endif %}"
                             aria-pressed="{{ 'true' if row.is_subscription else 'false' }}"
                             {% if locked %}disabled{% endif %}
-                            onclick="toggleSubscription(this)">Subscription</button>
+                            onclick="toggleSubscription(this)">Assinatura</button>
                 </div>
                 <span class="hint">{{ row.raw_line }}</span>
-                {% if row.duplicate_note %}<br><span class="hint"><b>{{ row.duplicate_note }}</b></span>{% endif %}
+                {% if row.duplicate_note %}<br><span class="hint"><b>{{ row.duplicate_note | dupnote }}</b></span>{% endif %}
                 {% if warn and row.duplicate_expense %}
                 <button type="button" class="dup-match-button"
-                        aria-haspopup="dialog" aria-controls="dup-match-dialog">View match</button>
+                        aria-haspopup="dialog" aria-controls="dup-match-dialog">Ver correspondência</button>
                 <div class="dup-match-data" hidden>
                     <dl>
-                        <dt>Date</dt><dd>{{ row.duplicate_expense.occurred_on }}</dd>
-                        <dt>Time</dt><dd>{{ row.duplicate_expense.occurred_time or 'Not recorded' }}</dd>
-                        <dt>Merchant</dt><dd>{{ row.duplicate_expense.merchant }}</dd>
-                        <dt>Amount</dt><dd>{{ money(row.duplicate_expense.amount_cents, row.duplicate_expense.currency) }}</dd>
-                        <dt>Category</dt><dd>{{ row.duplicate_expense.category }}</dd>
-                        <dt>Notes</dt><dd>{{ row.duplicate_expense.notes or 'None' }}</dd>
-                        <dt>Raw OCR</dt><dd>{{ row.duplicate_expense.raw_line or 'Not recorded' }}</dd>
-                        <dt>Uploaded</dt><dd>{% if row.duplicate_expense.upload_created_at %}{{ row.duplicate_expense.upload_created_at.replace('T', ' ')[:19] }} UTC{% else %}Upload date unavailable{% endif %}</dd>
-                        <dt>Upload file</dt><dd>{{ row.duplicate_expense.source_filename or 'Not recorded' }}</dd>
+                        <dt>Data</dt><dd>{{ row.duplicate_expense.occurred_on }}</dd>
+                        <dt>Hora</dt><dd>{{ row.duplicate_expense.occurred_time or 'Não registrada' }}</dd>
+                        <dt>Estabelecimento</dt><dd>{{ row.duplicate_expense.merchant }}</dd>
+                        <dt>Valor</dt><dd>{{ money(row.duplicate_expense.amount_cents, row.duplicate_expense.currency) }}</dd>
+                        <dt>Categoria</dt><dd>{{ row.duplicate_expense.category | cat }}</dd>
+                        <dt>Notas</dt><dd>{{ row.duplicate_expense.notes or 'Nenhuma' }}</dd>
+                        <dt>Texto do OCR</dt><dd>{{ row.duplicate_expense.raw_line or 'Não registrado' }}</dd>
+                        <dt>Importado em</dt><dd>{% if row.duplicate_expense.upload_created_at %}{{ row.duplicate_expense.upload_created_at.replace('T', ' ')[:19] }} UTC{% else %}Data indisponível{% endif %}</dd>
+                        <dt>Arquivo</dt><dd>{{ row.duplicate_expense.source_filename or 'Não registrado' }}</dd>
                     </dl>
                     {% if row.duplicate_expense.import_id and row.duplicate_expense.source_file %}
-                    <a class="dup-screenshot-link" href="/imports/{{ row.duplicate_expense.import_id }}/image" target="_blank" rel="noopener">Open source screenshot</a>
+                    <a class="dup-screenshot-link" href="/imports/{{ row.duplicate_expense.import_id }}/image" target="_blank" rel="noopener">Abrir captura original</a>
                     <a class="dup-screenshot-preview" href="/imports/{{ row.duplicate_expense.import_id }}/image" target="_blank" rel="noopener">
-                        <img src="/imports/{{ row.duplicate_expense.import_id }}/image" alt="Screenshot for {{ row.duplicate_expense.source_filename }}">
+                        <img src="/imports/{{ row.duplicate_expense.import_id }}/image" alt="Captura de {{ row.duplicate_expense.source_filename }}">
                     </a>
                     {% else %}
-                    <p class="hint">No source screenshot is attached to this expense.</p>
+                    <p class="hint">Nenhuma captura original anexada a este gasto.</p>
                     {% endif %}
-                    <p class="dup-rule-explainer">Why this was flagged: both rows have the same date and amount, while their merchant names are related but not an exact canonical-name match. That makes it a possible match only; it is not auto-blocked.</p>
+                    <p class="dup-rule-explainer">Por que foi sinalizado: as duas linhas têm a mesma data e valor, mas os nomes são parecidos sem serem idênticos. É só uma possível correspondência; não é bloqueado automaticamente.</p>
                 </div>
                 {% endif %}
             </td>
@@ -129,7 +129,7 @@ Nothing below is in your spending list yet. Keep regular charges as expenses, or
             <td>
                 <select name="category_{{ i }}">
                     {% for c in all_categories %}
-                    <option value="{{ c }}" {% if c == row.category %}selected{% endif %}>{{ c }}</option>
+                    <option value="{{ c }}" {% if c == row.category %}selected{% endif %}>{{ c | cat }}</option>
                     {% endfor %}
                 </select>
             </td>
@@ -154,11 +154,11 @@ Nothing below is in your spending list yet. Keep regular charges as expenses, or
             <td></td>
             <td><input class="date" type="date" name="date_{{ i }}" value=""></td>
             <td><input class="time" type="time" name="time_{{ i }}" value=""></td>
-            <td><input type="text" name="merchant_{{ i }}" value="" placeholder="add a missing row"></td>
+            <td><input type="text" name="merchant_{{ i }}" value="" placeholder="adicionar linha que faltou"></td>
             <td><select name="bank_{{ i }}">{% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}</select></td>
             <td>
                 <select name="category_{{ i }}">
-                    {% for c in all_categories %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+                    {% for c in all_categories %}<option value="{{ c }}">{{ c | cat }}</option>{% endfor %}
                 </select>
             </td>
             <td class="num"><input class="amount" type="text" name="amount_{{ i }}" value=""></td>
@@ -169,35 +169,35 @@ Nothing below is in your spending list yet. Keep regular charges as expenses, or
 </table>
 
 <fieldset style="margin-top:10px">
-    <legend>Ready?</legend>
+    <legend>Pronto?</legend>
     <p id="summary">&nbsp;</p>
-    <button type="submit" id="submit-button" {% if not batch_card %}disabled{% endif %}>Confirm and save</button>
-    <a href="/">Cancel, save nothing</a>
+    <button type="submit" id="submit-button" {% if not batch_card %}disabled{% endif %}>Confirmar e salvar</button>
+    <a href="/">Cancelar, não salvar nada</a>
 </fieldset>
 </form>
 
 <form method="post" action="/imports/batch/{{ batch_id }}/discard" class="form-row"
       style="margin-top:8px"
-      onsubmit="return confirm('Discard this batch? Nothing will be saved.')">
-    <button type="submit">Discard this batch</button>
-    <span class="hint">The screenshots stay in Import history; only the pending rows are dropped.</span>
+      onsubmit="return confirm('Descartar este lote? Nada será salvo.')">
+    <button type="submit">Descartar este lote</button>
+    <span class="hint">As capturas ficam no Histórico de importações; só as linhas pendentes são descartadas.</span>
 </form>
 
 <div class="dup-overlay" id="dup-match-overlay" hidden>
     <section class="dup-dialog" id="dup-match-dialog" role="dialog" aria-modal="true"
              aria-labelledby="dup-match-title" tabindex="-1">
         <div class="dup-dialog-titlebar">
-            <b id="dup-match-title">Saved expense match</b>
-            <button type="button" class="dup-dialog-close" aria-label="Close">×</button>
+            <b id="dup-match-title">Gasto salvo parecido</b>
+            <button type="button" class="dup-dialog-close" aria-label="Fechar">×</button>
         </div>
         <div class="dup-dialog-body" id="dup-match-body"></div>
         <div class="dup-dialog-actions">
-            <button type="button" class="dup-dialog-close">Close</button>
+            <button type="button" class="dup-dialog-close">Fechar</button>
         </div>
     </section>
 </div>
 
-<h2>The screenshots that were read</h2>
+<h2>As capturas lidas</h2>
 <div class="thumbs">
 {% for record in records %}
     <div class="thumb">
@@ -213,8 +213,8 @@ Nothing below is in your spending list yet. Keep regular charges as expenses, or
 
 {% for record in records %}
 <details>
-    <summary>Raw text from {{ record.original_name }}
-        ({{ (record.raw_text or '').splitlines() | length }} lines)</summary>
+    <summary>Texto bruto de {{ record.original_name }}
+        ({{ (record.raw_text or '').splitlines() | length }} linhas)</summary>
     <pre class="raw">{{ record.raw_text }}</pre>
 </details>
 {% endfor %}
@@ -267,20 +267,19 @@ function updateTally() {
     var subscriptions = Array.prototype.slice.call(
         document.querySelectorAll('input.subscription-keep:checked:not(:disabled)'));
     var subscriptionTotal = subscriptions.reduce(function (sum, b) { return sum + amountOf(b); }, 0);
-    var text = regular.length + ' regular expense(s), {{ currency_symbol() }} '
+    var text = regular.length + ' despesa(s) regular(es), {{ currency_symbol() }} '
         + regularTotal.toFixed(2).replace('.', ',');
     if (subscriptions.length) {
-        text += ' · ' + subscriptions.length + ' subscription charge(s), {{ currency_symbol() }} '
+        text += ' · ' + subscriptions.length + ' cobrança(s) de assinatura, {{ currency_symbol() }} '
             + subscriptionTotal.toFixed(2).replace('.', ',');
     }
     document.getElementById('tally').textContent = text;
     document.getElementById('summary').textContent =
-        'You are about to save ' + text + '. Marked subscription charges stay in bill reconciliation and are excluded from regular expense totals.';
+        'Você vai salvar ' + text + '. Cobranças marcadas como assinatura ficam na conferência de fatura e saem dos gastos regulares.';
     document.getElementById('submit-button').textContent =
-        (checked.length || subscriptions.length) ? 'Confirm and save selected charges'
-                       : (subscriptions.length ? 'Save marked subscription(s)'
-                          : ({{ 'true' if statement_total_cents is not none else 'false' }}
-                             ? 'Save bill total' : 'Nothing selected'));
+        (checked.length || subscriptions.length) ? 'Confirmar e salvar as cobranças selecionadas'
+                       : ({{ 'true' if statement_total_cents is not none else 'false' }}
+                             ? 'Salvar total da fatura' : 'Nada selecionado'));
 }
 
 document.addEventListener('change', function (event) {
@@ -301,10 +300,10 @@ document.getElementById('confirm-form').addEventListener('submit', function (eve
     var subscriptions = document.querySelectorAll('input.subscription-keep:checked:not(:disabled)').length;
     if (!checked.length && !subscriptions && !{{ 'true' if statement_total_cents is not none else 'false' }}) {
         event.preventDefault();
-        alert('Tick at least one row, or press Cancel.');
+        alert('Marque pelo menos uma linha, ou pressione Cancelar.');
         return;
     }
-    if (!confirm('Save ' + checked.length + ' regular expense(s) and ' + subscriptions + ' subscription charge(s)?')) {
+    if (!confirm('Salvar ' + checked.length + ' despesa(s) regular(es) e ' + subscriptions + ' cobrança(s) de assinatura?')) {
         event.preventDefault();
     }
 });
@@ -365,4 +364,4 @@ updateTally();
 </script>
 {% endblock %}
 
-{% block status %}{{ rows|length }} row(s) found &middot; {{ ready_count }} ready{% endblock %}
+{% block status %}{{ rows|length }} linha(s) encontradas &middot; {{ ready_count }} prontas{% endblock %}

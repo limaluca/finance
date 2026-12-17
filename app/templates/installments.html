@@ -1,53 +1,53 @@
 {% extends "base.html" %}
 {% import "_bars.html" as bars %}
-{% block title %}Installments{% endblock %}
-{% block window %}Installment Buys{% endblock %}
+{% block title %}Parcelas{% endblock %}
+{% block window %}Compras parceladas{% endblock %}
 
 {% block content %}
-<h1>Installment buys</h1>
+<h1>Compras parceladas</h1>
 
 <div class="monthbar">
     <a href="/installments?month={{ prev_month }}{% if selected_bank %}&bank={{ selected_bank | urlencode }}{% endif %}">&laquo; {{ month_title(prev_month) }}</a>
     <span class="current">{{ month_label }}</span>
     <a href="/installments?month={{ next_month }}{% if selected_bank %}&bank={{ selected_bank | urlencode }}{% endif %}">{{ month_title(next_month) }} &raquo;</a>
     {% if not is_current_month %}
-    <a href="/installments{% if selected_bank %}?bank={{ selected_bank | urlencode }}{% endif %}"><b>back to current bill</b></a>
+    <a href="/installments{% if selected_bank %}?bank={{ selected_bank | urlencode }}{% endif %}"><b>voltar para a fatura atual</b></a>
     {% endif %}
     <span class="spacer"></span>
-    <span class="hint">Plans move on by themselves &mdash; nothing to tick over each month.</span>
+    <span class="hint">Os planos avançam sozinhos &mdash; não há nada para marcar a cada mês.</span>
 </div>
 
 <div class="cards">
     <div class="card big">
-        <span class="label">On the {{ month_label }} bill</span>
+        <span class="label">Na fatura de {{ month_label }}</span>
         <span class="value">{{ money(overall.monthly_cents) }}</span>
-        <span class="label">{{ overall.due_count }} of {{ overall.count }} plan(s)</span>
+        <span class="label">{{ overall.due_count }} de {{ overall.count }} plano(s)</span>
     </div>
     <div class="card">
-        <span class="label">Installments due in {{ month_label }}</span>
+        <span class="label">Parcelas em {{ month_label }}</span>
         <span class="value">{{ overall.due_count }}</span>
-        <span class="label">worth {{ money(overall.monthly_cents) }}</span>
+        <span class="label">valendo {{ money(overall.monthly_cents) }}</span>
     </div>
     <div class="card">
-        <span class="label">Next month's bill</span>
+        <span class="label">Fatura do próximo mês</span>
         <span class="value">{{ money(overall.next_month_cents) }}</span>
         <span class="label">
             {%- set change = overall.next_month_cents - overall.monthly_cents -%}
-            {%- if change < 0 %}{{ money(-change) }} less
-            {%- elif change > 0 %}{{ money(change) }} more
-            {%- else %}no change{% endif -%}
+            {%- if change < 0 %}{{ money(-change) }} a menos
+            {%- elif change > 0 %}{{ money(change) }} a mais
+            {%- else %}sem mudança{% endif -%}
         </span>
     </div>
     <div class="card">
-        <span class="label">Plans finished</span>
+        <span class="label">Planos concluídos</span>
         <span class="value">{{ overall.finished_count }}</span>
-        <span class="label">of {{ overall.finished_count + overall.count }} ever</span>
+        <span class="label">de {{ overall.finished_count + overall.count }} no total</span>
     </div>
 </div>
 
 {% if overall.current_paid_installments or overall.current_remaining_installments %}
 <p>
-    <b>Plans billed in {{ month_label }}:</b>
+    <b>Planos cobrados em {{ month_label }}:</b>
     {{ bars.progress(overall.current_paid_installments,
                      overall.current_paid_installments + overall.current_remaining_installments,
                      'wide') }}
@@ -56,27 +56,27 @@
 
 {% if overall.upcoming %}
 <div class="notice">
-    <b>Not billed yet:</b>
-    {% for p in overall.upcoming %}{{ p.description }} ({{ money(p.monthly_cents) }}, starts {{ month_title(p.first_month) }}){% if not loop.last %}, {% endif %}{% endfor %}.
-    Left out of {{ month_label }}'s total until the first installment lands.
+    <b>Ainda não cobrados:</b>
+    {% for p in overall.upcoming %}{{ p.description }} ({{ money(p.monthly_cents) }}, começa em {{ month_title(p.first_month) }}){% if not loop.last %}, {% endif %}{% endfor %}.
+    Ficam fora do total de {{ month_label }} até a primeira parcela ser cobrada.
 </div>
 {% endif %}
 {% if overall.finishing_now %}
 <div class="notice">
-    <b>Last installment in {{ month_label }}:</b>
+    <b>Última parcela em {{ month_label }}:</b>
     {% for p in overall.finishing_now %}{{ p.description }}{% if not loop.last %}, {% endif %}{% endfor %}.
-    From {{ month_title(next_month) }} they drop off the bill on their own.
+    A partir de {{ month_title(next_month) }} saem da fatura sozinhos.
 </div>
 {% endif %}
 
-<h2>By bank</h2>
+<h2>Por banco</h2>
 <table class="grid">
-    <thead><tr><th>Bank</th><th class="num">Plans</th><th class="num">{{ month_label }}</th><th>Share</th><th class="num">Still owed</th><th>Progress</th></tr></thead>
+    <thead><tr><th>Banco</th><th class="num">Planos</th><th class="num">{{ month_label }}</th><th>Participação</th><th class="num">Falta pagar</th><th>Andamento</th></tr></thead>
     <tbody>
     {% for b in by_bank if b.plan_count %}
     <tr>
         <td><a href="/installments?bank={{ b.bank | urlencode }}&month={{ month }}"><b>{{ b.bank }}</b></a></td>
-        <td class="num">{{ b.due_count }}{% if b.plan_count != b.due_count %}<span class="muted"> of {{ b.plan_count }}</span>{% endif %}</td>
+        <td class="num">{{ b.due_count }}{% if b.plan_count != b.due_count %}<span class="muted"> de {{ b.plan_count }}</span>{% endif %}</td>
         <td class="num">{{ money(b.monthly_cents) }}</td>
         <td>{{ bars.share(b.monthly_cents, overall.monthly_cents) }}</td>
         <td class="num">{{ money(b.pending_cents) }}</td>
@@ -84,29 +84,29 @@
     </tr>
     {% endfor %}
     </tbody>
-    <tfoot><tr><th>All banks</th><th class="num">{{ overall.due_count }}</th><th class="num">{{ money(overall.monthly_cents) }}</th><th></th><th class="num">{{ money(overall.pending_cents) }}</th><th></th></tr></tfoot>
+    <tfoot><tr><th>Todos os bancos</th><th class="num">{{ overall.due_count }}</th><th class="num">{{ money(overall.monthly_cents) }}</th><th></th><th class="num">{{ money(overall.pending_cents) }}</th><th></th></tr></tfoot>
 </table>
 
-<h2>Every plan
-    {% if selected_bank %}<span class="muted">- {{ selected_bank }} only</span>{% endif %}
+<h2>Todos os planos
+    {% if selected_bank %}<span class="muted">- só {{ selected_bank }}</span>{% endif %}
 </h2>
 
 <fieldset>
-    <legend>Filter</legend>
+    <legend>Filtro</legend>
     <form method="get" action="/installments" class="form-row">
         <input type="hidden" name="month" value="{{ month }}">
-        <label>Bank
-            <select name="bank"><option value="">All banks</option>
+        <label>Banco
+            <select name="bank"><option value="">Todos os bancos</option>
                 {% for b in banks %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
             </select>
         </label>
         <label><input type="checkbox" name="finished" value="1"
-                      {% if show_finished %}checked{% endif %}> show finished plans</label>
-        <button type="submit">Apply</button>
-        <a href="/installments{% if selected_bank %}?bank={{ selected_bank | urlencode }}&amp;month={{ month }}{% else %}?month={{ month }}{% endif %}">Clear</a>
+                      {% if show_finished %}checked{% endif %}> mostrar planos concluídos</label>
+        <button type="submit">Aplicar</button>
+        <a href="/installments{% if selected_bank %}?bank={{ selected_bank | urlencode }}&amp;month={{ month }}{% else %}?month={{ month }}{% endif %}">Limpar</a>
         <span class="hint">
-            {{ totals.due_count }} due in {{ month_label }}, {{ money(totals.monthly_cents) }};
-            {{ totals.pending_installments }} installment(s) left,
+            {{ totals.due_count }} em {{ month_label }}, {{ money(totals.monthly_cents) }};
+            {{ totals.pending_installments }} parcela(s) restante(s),
             {{ money(totals.pending_cents) }}
         </span>
     </form>
@@ -119,16 +119,16 @@
             {% macro sort_header(key, label, extra='') -%}
                 {%- set link = sort_links[key] -%}
                 <th class="sortable {{ extra }} {{ 'sorted' if link.active }}">
-                    <a href="{{ link.url }}" title="Sort by {{ label | lower }}">{{ label }}<span class="arrow">{{ link.arrow }}</span></a>
+                    <a href="{{ link.url }}" title="Ordenar por {{ label | lower }}">{{ label }}<span class="arrow">{{ link.arrow }}</span></a>
                 </th>
             {%- endmacro %}
-            {{ sort_header('description', 'Expense') }}
-            {{ sort_header('bank', 'Bank') }}
-            {{ sort_header('amount', 'Installment', 'num') }}
-            {{ sort_header('due', 'In ' ~ month_label, 'num') }}
-            {{ sort_header('progress', 'Progress') }}
-            {{ sort_header('owed', 'Still owed', 'num') }}
-            {{ sort_header('ends', 'Ends') }}
+            {{ sort_header('description', 'Despesa') }}
+            {{ sort_header('bank', 'Banco') }}
+            {{ sort_header('amount', 'Parcela', 'num') }}
+            {{ sort_header('due', 'Em ' ~ month_label, 'num') }}
+            {{ sort_header('progress', 'Andamento') }}
+            {{ sort_header('owed', 'Falta pagar', 'num') }}
+            {{ sort_header('ends', 'Termina') }}
             <th></th>
         </tr>
     </thead>
@@ -140,7 +140,7 @@
             <td class="num">{{ money(p.monthly_cents, p.currency) }}</td>
             <td class="num">
                 {%- if p.due_now %}{{ p.number }} / {{ p.total }}
-                {%- elif p.upcoming %}<span class="muted">starts {{ month_title(p.first_month) }}</span>
+                {%- elif p.upcoming %}<span class="muted">começa em {{ month_title(p.first_month) }}</span>
                 {%- else %}<span class="muted">{{ p.total }} / {{ p.total }}</span>{% endif -%}
             </td>
             <td>
@@ -149,14 +149,14 @@
             <td class="num">{{ money(p.remaining_cents, p.currency) }}</td>
             <td class="muted">{{ month_title(p.last_month) }}</td>
             <td>{{ p.bank }}</td>
-            <td class="num"><a href="/installments/{{ p.id }}/edit?month={{ month }}">edit</a></td>
+            <td class="num"><a href="/installments/{{ p.id }}/edit?month={{ month }}">editar</a></td>
         </tr>
     {% endfor %}
     </tbody>
     <tfoot>
         <tr>
             <th>Total</th>
-            <th colspan="2" class="num">{{ money(totals.monthly_cents) }} in {{ month_label }}</th>
+            <th colspan="2" class="num">{{ money(totals.monthly_cents) }} em {{ month_label }}</th>
             <th></th>
             <th class="num">{{ money(totals.pending_cents) }}</th>
             <th colspan="3"></th>
@@ -164,49 +164,49 @@
     </tfoot>
 </table>
 <p class="hint">
-    A plan is stored as "N installments starting in month M", so which installment is
-    due is worked out from the month you are looking at. That is why a 9/10 this month
-    becomes 10/10 next month and then leaves the bill without you touching it. Step
-    through the months above to see it.
+    Um plano é guardado como "N parcelas a partir do mês M", então qual parcela está
+    no mês é calculado pelo mês que você está vendo. Por isso 9/10 neste mês
+    vira 10/10 no próximo e depois sai da fatura sem você mexer. Navegue pelos meses
+    acima para ver.
 </p>
 {% else %}
 <p class="muted">
-    {% if show_finished or not totals.count %}No installment plans here yet. Add one below.
-    {% else %}Nothing live this month. <a href="/installments?month={{ month }}&finished=1{% if selected_bank %}&bank={{ selected_bank | urlencode }}{% endif %}">Show finished plans</a>.{% endif %}
+    {% if show_finished or not totals.count %}Ainda não há planos de parcelas aqui. Adicione um abaixo.
+    {% else %}Nada ativo neste mês. <a href="/installments?month={{ month }}&finished=1{% if selected_bank %}&bank={{ selected_bank | urlencode }}{% endif %}">Mostrar planos concluídos</a>.{% endif %}
 </p>
 {% endif %}
 
 <details {% if not plans %}open{% endif %}>
-    <summary>Add an installment plan</summary>
+    <summary>Adicionar plano de parcelas</summary>
     <fieldset>
-        <legend>New plan</legend>
+        <legend>Novo plano</legend>
         <form method="post" action="/installments/new">
             <input type="hidden" name="month" value="{{ month }}">
             <div class="form-row">
-                <label>Expense <input type="text" name="description" size="28" required></label>
-                <label>Installment amount
+                <label>Despesa <input type="text" name="description" size="28" required></label>
+                <label>Valor da parcela
                     <input type="text" name="monthly" size="10" placeholder="68,00" required></label>
-                <label>Bank
-                    <select name="bank"><option value="">-- choose a bank --</option>
+                <label>Banco
+                    <select name="bank"><option value="">-- escolha um banco --</option>
                         {% for b in active_banks %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
                     </select>
                 </label>
             </div>
             <div class="form-row" style="margin-top:8px">
-                <label>Total installments
+                <label>Total de parcelas
                     <input type="number" name="total" min="1" max="120" value="12" required></label>
-                <label>Which one is billed in {{ month_label }}
+                <label>Qual é cobrada em {{ month_label }}
                     <input type="number" name="current" min="0" max="120" value="1" required></label>
                 <span class="hint">
-                    Put <b>1</b> if {{ month_label }} is the first installment, or <b>0</b> if the
-                    first one only arrives next month. Everything after that is worked out
-                    for you.
+                    Coloque <b>1</b> se {{ month_label }} é a primeira parcela, ou <b>0</b> se a
+                    primeira só chega no próximo mês. O resto é calculado
+                    para você.
                 </span>
             </div>
-            <p><button type="submit">Add plan</button></p>
+            <p><button type="submit">Adicionar plano</button></p>
         </form>
     </fieldset>
 </details>
 {% endblock %}
 
-{% block status %}{{ month_label }} &middot; {{ totals.due_count }} plan(s) due &middot; {{ money(totals.monthly_cents) }}{% endblock %}
+{% block status %}{{ month_label }} &middot; {{ totals.due_count }} plano(s) no mês &middot; {{ money(totals.monthly_cents) }}{% endblock %}

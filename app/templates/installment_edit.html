@@ -1,77 +1,77 @@
 {% extends "base.html" %}
 {% import "_bars.html" as bars %}
-{% block title %}Edit Plan{% endblock %}
-{% block window %}Edit Installment Plan{% endblock %}
+{% block title %}Editar plano{% endblock %}
+{% block window %}Editar plano de parcelas{% endblock %}
 
 {% block content %}
-<h1>Edit installment plan</h1>
+<h1>Editar plano de parcelas</h1>
 
 <fieldset>
-    <legend>Details</legend>
+    <legend>Detalhes</legend>
     <form method="post" action="/installments/{{ item.id }}/edit">
         <input type="hidden" name="month" value="{{ month }}">
         <div class="form-row">
-            <label>Expense
+            <label>Despesa
                 <input type="text" name="description" size="28"
                        value="{{ item.description }}" required></label>
-            <label>Installment amount
+            <label>Valor da parcela
                 <input type="text" name="monthly" size="10"
                        value="{{ '%.2f' | format(item.monthly_cents / 100) }}" required></label>
         </div>
         <div class="form-row" style="margin-top:8px">
-            <label>Total installments
+            <label>Total de parcelas
                 <input type="number" name="total" min="1" max="120"
                        value="{{ plan.total }}" required></label>
-            <label>Start month (first installment)
+            <label>Mês de início (primeira parcela)
                 <input type="month" name="first_month" value="{{ plan.first_month }}" required></label>
-            <label>Bank
+            <label>Banco
                 <select name="bank">
                     {% for b in banks %}<option value="{{ b }}" {% if b == item.bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
                 </select>
             </label>
         </div>
         <p>
-            <button type="submit">Save changes</button>
-            <a href="/installments?month={{ month }}">Cancel</a>
+            <button type="submit">Salvar alterações</button>
+            <a href="/installments?month={{ month }}">Cancelar</a>
         </p>
         <p class="hint">
-            Changing the start month recalculates which installment is billed in
-            {{ month_title(month) }}, the progress, and the plan's end month.
+            Mudar o mês de início recalcula qual parcela é cobrada em
+            {{ month_title(month) }}, o andamento e o mês final do plano.
         </p>
     </form>
 </fieldset>
 
 <fieldset>
-    <legend>Where this plan stands</legend>
+    <legend>Situação deste plano</legend>
     <p>{{ bars.progress(plan.paid, plan.total, 'wide' + (' done' if plan.finished else '')) }}</p>
     <table class="grid">
-        <tr><th>First installment</th><td>{{ month_title(plan.first_month) }}</td></tr>
-        <tr><th>Last installment</th><td>{{ month_title(plan.last_month) }}</td></tr>
-        <tr><th>In {{ month_title(month) }}</th>
+        <tr><th>Primeira parcela</th><td>{{ month_title(plan.first_month) }}</td></tr>
+        <tr><th>Última parcela</th><td>{{ month_title(plan.last_month) }}</td></tr>
+        <tr><th>Em {{ month_title(month) }}</th>
             <td>
-                {%- if plan.due_now %}installment {{ plan.number }} of {{ plan.total }},
-                    {{ money(plan.monthly_cents, plan.currency) }} on the bill
-                    {%- if plan.is_last %} &mdash; the last one{% endif %}
-                {%- elif plan.upcoming %}not billed yet, starts in
-                    {{ plan.starts_in }} month(s)
-                {%- else %}finished, nothing left to pay{% endif -%}
+                {%- if plan.due_now %}parcela {{ plan.number }} de {{ plan.total }},
+                    {{ money(plan.monthly_cents, plan.currency) }} na fatura
+                    {%- if plan.is_last %} &mdash; a última{% endif %}
+                {%- elif plan.upcoming %}ainda não cobrada, começa em
+                    {{ plan.starts_in }} mês(es)
+                {%- else %}concluído, nada a pagar{% endif -%}
             </td></tr>
-        <tr><th>Plan value</th>
+        <tr><th>Valor do plano</th>
             <td>{{ plan.total }}x {{ money(plan.monthly_cents, plan.currency) }} =
                 {{ money(plan.total_cents, plan.currency) }}</td></tr>
-        <tr><th>Still to pay</th>
-            <td>{{ money(plan.remaining_cents, plan.currency) }} over
-                {{ plan.remaining }} month(s)</td></tr>
+        <tr><th>Falta pagar</th>
+            <td>{{ money(plan.remaining_cents, plan.currency) }} em
+                {{ plan.remaining }} mês(es)</td></tr>
     </table>
 </fieldset>
 
 <fieldset>
-    <legend>Danger zone</legend>
+    <legend>Zona de risco</legend>
     <form method="post" action="/installments/{{ item.id }}/delete"
-          onsubmit="return confirm('Remove this plan?')">
-        <button type="submit">Delete this plan</button>
+          onsubmit="return confirm('Remover este plano?')">
+        <button type="submit">Excluir este plano</button>
     </form>
 </fieldset>
 {% endblock %}
 
-{% block status %}Editing plan #{{ item.id }} &middot; {{ month_title(plan.first_month) }} to {{ month_title(plan.last_month) }}{% endblock %}
+{% block status %}Editando plano #{{ item.id }} &middot; {{ month_title(plan.first_month) }} até {{ month_title(plan.last_month) }}{% endblock %}

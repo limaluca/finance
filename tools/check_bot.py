@@ -325,10 +325,10 @@ def run() -> int:
             body = page.body.decode("utf-8")
             check("import history renders the approval queue",
                   page.status_code == 200
-                  and "Waiting for approval (1)" in body
+                  and "Aguardando aprovação (1)" in body
                   and 'href="/confirm/waiting1"' in body)
             check("import history explains the Telegram path",
-                  "Telegram bot land here" in body)
+                  "chegam aqui como" in body)
     finally:
         ingest.ocr.run_ocr = old_ocr
         config.DB_PATH, config.UPLOAD_DIR = old_db, old_uploads

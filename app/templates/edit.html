@@ -1,59 +1,59 @@
 {% extends "base.html" %}
-{% block title %}Edit Transaction{% endblock %}
-{% block window %}Edit Transaction #{{ tx.id }}{% endblock %}
+{% block title %}Editar lançamento{% endblock %}
+{% block window %}Editar lançamento #{{ tx.id }}{% endblock %}
 
 {% block content %}
-<h1>Edit transaction</h1>
+<h1>Editar lançamento</h1>
 <fieldset>
-    <legend>Details</legend>
+    <legend>Detalhes</legend>
     <form method="post" action="/transactions/{{ tx.id }}/edit">
         <div class="form-row">
-            <label>Date <input type="date" name="date" value="{{ tx.occurred_on }}" required></label>
-            <label>Time <input type="time" name="time" value="{{ tx.occurred_time or '' }}"></label>
+            <label>Data <input type="date" name="date" value="{{ tx.occurred_on }}" required></label>
+            <label>Hora <input type="time" name="time" value="{{ tx.occurred_time or '' }}"></label>
         </div>
         <div class="form-row" style="margin-top:8px">
-            <label>Merchant <input type="text" name="merchant" size="28" value="{{ tx.merchant }}" required></label>
-            <label>Amount <input type="text" name="amount" size="10"
+            <label>Estabelecimento <input type="text" name="merchant" size="28" value="{{ tx.merchant }}" required></label>
+            <label>Valor <input type="text" name="amount" size="10"
                     value="{{ '%.2f' | format(tx.amount_cents / 100) }}" required></label>
         </div>
         <div class="form-row" style="margin-top:8px">
-            <label>Bank
+            <label>Cartão
                 <select name="bank">
                     {% for b in card_banks %}<option value="{{ b }}" {% if b == tx.bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
                 </select>
             </label>
-            <label><input type="checkbox" name="is_subscription" value="1" {% if tx.is_subscription %}checked{% endif %}> Subscription charge</label>
-            <label>Category
+            <label><input type="checkbox" name="is_subscription" value="1" {% if tx.is_subscription %}checked{% endif %}> Cobrança de assinatura</label>
+            <label>Categoria
                 <select name="category">
                     {% for c in all_categories %}
-                    <option value="{{ c }}" {% if c == tx.category %}selected{% endif %}>{{ c }}</option>
+                    <option value="{{ c }}" {% if c == tx.category %}selected{% endif %}>{{ c | cat }}</option>
                     {% endfor %}
                 </select>
             </label>
         </div>
         <p>
-            <button type="submit">Save changes</button>
-            <a href="/">Cancel</a>
+            <button type="submit">Salvar alterações</button>
+            <a href="/">Cancelar</a>
         </p>
     </form>
 </fieldset>
 
 <p class="hint">
-    Day of the week: <b>{{ weekday_long(tx.occurred_on) }}</b>
+    Dia da semana: <b>{{ weekday_long(tx.occurred_on) }}</b>
 </p>
 
 {% if tx.raw_line %}
-<p class="hint">Read from the screenshot as: <code>{{ tx.raw_line }}</code></p>
+<p class="hint">Lido da captura como: <code>{{ tx.raw_line }}</code></p>
 {% endif %}
 
 <fieldset>
-    <legend>Danger zone</legend>
+    <legend>Zona de risco</legend>
     <form method="post" action="/transactions/{{ tx.id }}/delete"
-          onsubmit="return confirm('Delete this transaction for good?')">
-        <button type="submit">Delete this transaction</button>
-        <span class="hint">It will not come back, but you can import it again.</span>
+          onsubmit="return confirm('Excluir este lançamento de vez?')">
+        <button type="submit">Excluir este lançamento</button>
+        <span class="hint">Ele não volta, mas você pode importar de novo.</span>
     </form>
 </fieldset>
 {% endblock %}
 
-{% block status %}Editing #{{ tx.id }}{% endblock %}
+{% block status %}Editando #{{ tx.id }}{% endblock %}

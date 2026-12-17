@@ -94,7 +94,7 @@ def run() -> int:
 
             text = snapshot.render_text(view)
             check("message has the summary headings",
-                  "BANCOS" in text and "TOTAL DO MES" in text)
+                  "BANCOS" in text and "TOTAL DO MÊS" in text)
             check("message shows the card total", "150,00" in text)
             check("message shows the month total", "294,00" in text)
             check("message fits one Telegram message",

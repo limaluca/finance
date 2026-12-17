@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% block title %}Recurring Other Purchases{% endblock %}
-{% block window %}Categorize Recurring Purchases{% endblock %}
+{% block title %}Compras recorrentes em Outros{% endblock %}
+{% block window %}Categorizar compras recorrentes{% endblock %}
 
 {% block content %}
-<h1>Recurring “Other” purchases</h1>
-<p>These vendors have at least two purchases categorized as Other on the {{ month_label }} building bill. Choose an existing category or enter a new one for each vendor. Select several vendors and apply them together; their future matching purchases will use the selected categories.</p>
+<h1>Compras recorrentes em “Outros”</h1>
+<p>Estes estabelecimentos têm pelo menos duas compras em Outros na fatura de {{ month_label }}. Escolha uma categoria existente ou digite uma nova para cada um. Selecione vários e aplique juntos; as próximas compras parecidas vão usar as categorias escolhidas.</p>
 <div id="batch-message" class="notice" hidden role="status"></div>
 
 {% if candidates %}
 <form method="post" action="/recurring-categories/apply" id="category-batch">
     <input type="hidden" name="month" value="{{ month }}">
     <table class="grid">
-        <thead><tr><th>Vendor</th><th>Purchases</th><th class="num">Combined amount</th><th>Category</th></tr></thead>
+        <thead><tr><th>Estabelecimento</th><th>Compras</th><th class="num">Valor somado</th><th>Categoria</th></tr></thead>
         <tbody>
         {% for item in candidates %}
         {% set i = loop.index0 %}
@@ -26,24 +26,24 @@
             <td>
                 <input type="hidden" name="pattern_{{ i }}" value="{{ item.pattern }}">
                 <div class="form-row">
-                    <select name="category_{{ i }}" aria-label="Category for {{ item.merchant }}">
-                        <option value="">Choose existing</option>
-                        {% for category in all_categories %}<option value="{{ category }}">{{ category }}</option>{% endfor %}
+                    <select name="category_{{ i }}" aria-label="Categoria para {{ item.merchant }}">
+                        <option value="">Escolha existente</option>
+                        {% for category in all_categories %}<option value="{{ category }}">{{ category | cat }}</option>{% endfor %}
                     </select>
-                    <input type="text" name="new_category_{{ i }}" placeholder="Or add new category" aria-label="New category for {{ item.merchant }}">
+                    <input type="text" name="new_category_{{ i }}" placeholder="Ou nova categoria" aria-label="Nova categoria para {{ item.merchant }}">
                 </div>
             </td>
         </tr>
         {% endfor %}
         </tbody>
     </table>
-    <p><button type="submit" id="apply-categories">Apply selected categories</button></p>
+    <p><button type="submit" id="apply-categories">Aplicar categorias selecionadas</button></p>
 </form>
 {% else %}
-<p id="empty-candidates" class="muted">No vendors currently meet the rule for this building bill.</p>
+<p id="empty-candidates" class="muted">Nenhum estabelecimento atende à regra nesta fatura.</p>
 {% endif %}
 
-<p><a href="/?statement={{ month }}">Back to spending</a></p>
+<p><a href="/?statement={{ month }}">Voltar para gastos</a></p>
 
 <script>
 (function () {
@@ -72,7 +72,7 @@
                 headers: { 'Accept': 'application/json' }
             });
             var result = await response.json();
-            if (!response.ok) throw new Error(result.error || 'Could not apply categories.');
+            if (!response.ok) throw new Error(result.error || 'Não foi possível aplicar as categorias.');
             result.applied.forEach(function (item) {
                 Array.from(form.querySelectorAll('tr[data-pattern]')).forEach(function (row) {
                     if (row.dataset.pattern === item.pattern) row.remove();
@@ -80,15 +80,15 @@
             });
             var count = result.applied.length;
             message.className = 'notice';
-            message.textContent = 'Applied categories to ' + count + ' vendor(s) and ' +
+            message.textContent = 'Categorias aplicadas a ' + count + ' estabelecimento(s) e ' +
                 result.applied.reduce(function (n, item) { return n + item.count; }, 0) +
-                ' purchase(s). Future matching purchases will use these categories.';
+                ' compra(s). Próximas compras parecidas usam estas categorias.';
             message.hidden = false;
             if (!form.querySelector('tr[data-pattern]')) {
                 form.remove();
                 var empty = document.createElement('p');
                 empty.className = 'muted';
-                empty.textContent = 'All selected vendors have been categorized. No vendors remain to classify.';
+                empty.textContent = 'Todos os estabelecimentos selecionados foram categorizados. Não restam outros para classificar.';
                 document.getElementById('batch-message').after(empty);
             }
         } catch (error) {
@@ -103,4 +103,4 @@
 </script>
 {% endblock %}
 
-{% block status %}{{ candidates|length }} vendor(s) to classify{% endblock %}
+{% block status %}{{ candidates|length }} estabelecimento(s) para classificar{% endblock %}

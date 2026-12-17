@@ -1,31 +1,31 @@
 {% extends "base.html" %}
-{% block title %}Import History{% endblock %}
-{% block window %}Import History{% endblock %}
+{% block title %}Histórico de importações{% endblock %}
+{% block window %}Histórico de importações{% endblock %}
 
 {% block content %}
-<h1>Import history</h1>
+<h1>Histórico de importações</h1>
 
 {% if pending %}
-<h2>Waiting for approval ({{ pending|length }})</h2>
-<p>These screenshots were read but nothing has been saved. Review the rows and
-approve the ones you want.</p>
+<h2>Aguardando aprovação ({{ pending|length }})</h2>
+<p>Estas capturas foram lidas mas nada foi salvo. Revise as linhas e
+aprove as que quiser.</p>
 <table class="grid">
     <thead>
-        <tr><th>When</th><th>Files</th><th class="num">Rows</th>
-            <th>Building bill</th><th></th></tr>
+        <tr><th>Quando</th><th>Arquivos</th><th class="num">Linhas</th>
+            <th>Fatura aberta</th><th></th></tr>
     </thead>
     <tbody>
     {% for batch in pending %}
         <tr>
             <td>{{ batch.created_at.replace('T', ' ')[:16] }}</td>
-            <td>{{ batch.files | join(', ') }}<br>{% if batch.card %}<span class="hint">{{ batch.card }}</span>{% else %}<span class="badge warn">choose the card</span>{% endif %}</td>
+            <td>{{ batch.files | join(', ') }}<br>{% if batch.card %}<span class="hint">{{ batch.card }}</span>{% else %}<span class="badge warn">escolha o cartão</span>{% endif %}</td>
             <td class="num">{{ batch.rows }}</td>
             <td>{% if batch.statement_total_cents is not none %}{{ batch.statement_bank }} · {{ month_title(batch.statement_month) }} · {{ money(batch.statement_total_cents) }}{% endif %}</td>
             <td class="num">
-                <a class="action-button" href="/confirm/{{ batch.batch_id }}"><b>review &amp; approve</b></a>
+                <a class="action-button" href="/confirm/{{ batch.batch_id }}"><b>revisar e aprovar</b></a>
                 <form method="post" action="/imports/batch/{{ batch.batch_id }}/discard" style="display:inline"
-                      onsubmit="return confirm('Discard this batch? Nothing will be saved.')">
-                    <button type="submit" class="link">discard</button>
+                      onsubmit="return confirm('Descartar este lote? Nada será salvo.')">
+                    <button type="submit" class="link">descartar</button>
                 </form>
             </td>
         </tr>
@@ -34,18 +34,18 @@ approve the ones you want.</p>
 </table>
 {% endif %}
 
-<h2>All imports</h2>
-<p>Every screenshot you have fed the reader, with the raw text it produced.
-Deleting an import also deletes the transactions that came from it.</p>
-<p class="hint">Screenshots sent to the Telegram bot land here as
-<b>pending</b> until you approve them.</p>
+<h2>Todas as importações</h2>
+<p>Toda captura enviada ao leitor, com o texto bruto que produziu.
+Excluir uma importação também exclui os lançamentos que vieram dela.</p>
+<p class="hint">Capturas enviadas ao bot do Telegram chegam aqui como
+<b>pendentes</b> até você aprovar.</p>
 
 {% if imports %}
 <table class="grid">
     <thead>
         <tr>
-            <th>#</th><th>When</th><th>File</th><th>Engine</th>
-            <th>Status</th><th class="num">Saved rows</th><th>Building bill</th><th></th>
+            <th>#</th><th>Quando</th><th>Arquivo</th><th>Motor</th>
+            <th>Situação</th><th class="num">Linhas salvas</th><th>Fatura aberta</th><th></th>
         </tr>
     </thead>
     <tbody>
@@ -55,15 +55,15 @@ Deleting an import also deletes the transactions that came from it.</p>
             <td>{{ imp.created_at.replace('T', ' ')[:16] }}</td>
             <td>{{ imp.original_name }}</td>
             <td>{{ imp.engine }}</td>
-            <td>{{ imp.status }}</td>
+            <td>{{ imp.status | status }}</td>
             <td class="num">{{ imp.tx_count }}</td>
             <td>{% if imp.statement_total_cents is not none %}{{ imp.statement_bank }} · {{ month_title(imp.statement_month) }} · {{ money(imp.statement_total_cents) }}{% endif %}</td>
             <td class="num">
-                <a href="/review/{{ imp.id }}">re-review</a>
-                <a href="/imports/{{ imp.id }}/image" target="_blank">image</a>
+                <a href="/review/{{ imp.id }}">revisar</a>
+                <a href="/imports/{{ imp.id }}/image" target="_blank">imagem</a>
                 <form method="post" action="/imports/{{ imp.id }}/delete" style="display:inline"
-                      onsubmit="return confirm('Delete this import and its transactions?')">
-                    <button type="submit" class="link">delete</button>
+                      onsubmit="return confirm('Excluir esta importação e seus lançamentos?')">
+                    <button type="submit" class="link">excluir</button>
                 </form>
             </td>
         </tr>
@@ -71,8 +71,8 @@ Deleting an import also deletes the transactions that came from it.</p>
     </tbody>
 </table>
 {% else %}
-<p class="muted">No imports yet. <a href="/upload">Read your first screenshot.</a></p>
+<p class="muted">Nenhuma importação ainda. <a href="/upload">Leia sua primeira captura.</a></p>
 {% endif %}
 {% endblock %}
 
-{% block status %}{{ imports|length }} import(s){% endblock %}
+{% block status %}{{ imports|length }} importação(ões){% endblock %}

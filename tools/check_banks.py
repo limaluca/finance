@@ -244,7 +244,7 @@ def run() -> int:
             page = app_main.settings_page(_request("/settings", app_main))
             body = page.body.decode("utf-8")
             check("settings shows closing and due days per bank",
-                  "Closing day" in body and "Due day" in body
+                  "Dia de fechamento" in body and "Dia de vencimento" in body
                   and "/settings/bank-days" in body)
     finally:
         config.DB_PATH = old_db

@@ -1,28 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Category Rules{% endblock %}
-{% block window %}Category Rules{% endblock %}
+{% block title %}Regras de categoria{% endblock %}
+{% block window %}Regras de categoria{% endblock %}
 
 {% block content %}
-<h1>Learned category rules</h1>
-<p>When you change a category on the review screen, the merchant is remembered here
-and applied automatically to future imports. Delete a rule to forget it.</p>
+<h1>Regras de categoria aprendidas</h1>
+<p>Quando você muda uma categoria na tela de revisão, o estabelecimento fica guardado aqui
+e é aplicado automaticamente nas próximas importações. Exclua uma regra para esquecê-la.</p>
 
 {% if rules %}
 <table class="grid">
     <thead>
-        <tr><th>Merchant contains</th><th>Category</th><th class="num">Times used</th><th>Updated</th><th></th></tr>
+        <tr><th>Estabelecimento contém</th><th>Categoria</th><th class="num">Vezes usada</th><th>Atualizada</th><th></th></tr>
     </thead>
     <tbody>
     {% for rule in rules %}
         <tr>
             <td><code>{{ rule.pattern }}</code></td>
-            <td>{{ rule.category }}</td>
+            <td>{{ rule.category | cat }}</td>
             <td class="num">{{ rule.hits }}</td>
             <td class="muted">{{ rule.updated_at.replace('T', ' ')[:16] }}</td>
             <td class="num">
                 <form method="post" action="/rules/delete" style="display:inline">
                     <input type="hidden" name="pattern" value="{{ rule.pattern }}">
-                    <button type="submit" class="link">delete</button>
+                    <button type="submit" class="link">excluir</button>
                 </form>
             </td>
         </tr>
@@ -30,9 +30,9 @@ and applied automatically to future imports. Delete a rule to forget it.</p>
     </tbody>
 </table>
 {% else %}
-<p class="muted">No learned rules yet. The built-in keyword list is doing all the work
-so far &mdash; it already knows several hundred common merchants.</p>
+<p class="muted">Nenhuma regra aprendida ainda. A lista de palavras-chave padrão está fazendo
+todo o trabalho &mdash; ela já conhece centenas de estabelecimentos comuns.</p>
 {% endif %}
 {% endblock %}
 
-{% block status %}{{ rules|length }} learned rule(s){% endblock %}
+{% block status %}{{ rules|length }} regra(s) aprendida(s){% endblock %}

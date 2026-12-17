@@ -21,7 +21,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.datastructures import UploadFile
 
 from . import categorize as categorize_mod
-from . import (budget, commitments, config, csv_io, db, dedupe, ingest,
+from . import (budget, commitments, config, csv_io, db, dedupe, i18n, ingest,
                merchants, ocr, itau_parser, parsing, statement)
 from .ingest import (UPLOAD_TEMPLATES, UPLOAD_TEMPLATES_SETTING,
                      enabled_upload_templates)
@@ -36,9 +36,8 @@ BASE_DIR = Path(__file__).resolve().parent
 app = FastAPI(title="Finance Tracker", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 
-WEEKDAYS_SHORT = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-WEEKDAYS_LONG = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday",
-                 "Saturday", "Sunday")
+WEEKDAYS_SHORT = i18n.WEEKDAYS_SHORT
+WEEKDAYS_LONG = i18n.WEEKDAYS_LONG
 
 # Screenshot templates live in `app/ingest.py`, shared with the Telegram bot.
 # Overview settings keys live in `app/reporting.py`; imported above as
@@ -51,7 +50,7 @@ def parse_optional_positive_cents(raw: str) -> tuple[int | None, str | None]:
         return None, None
     amount = parsing.parse_money_input(raw)
     if amount is None or amount <= 0:
-        return None, "Enter an amount greater than zero, or leave it blank to clear."
+        return None, "Digite um valor maior que zero, ou deixe em branco para limpar."
     return amount, None
 
 
@@ -75,7 +74,7 @@ def month_title(year_month: str) -> str:
         value = date.fromisoformat(year_month + "-01")
     except (ValueError, TypeError):
         return year_month or ""
-    return f"{calendar.month_name[value.month]} - {value.year}"
+    return f"{i18n.month_name(value.month).capitalize()} de {value.year}"
 
 
 def style_version() -> str:
@@ -87,6 +86,12 @@ def style_version() -> str:
 
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates.env.filters.update(
+    cat=i18n.category_label,
+    status=i18n.status_label,
+    dupkind=i18n.duplicate_label,
+    dupnote=i18n.duplicate_note,
+)
 templates.env.globals.update(
     money=parsing.format_cents,
     categories=categorize_mod.CATEGORIES,
@@ -398,7 +403,7 @@ async def apply_recurring_category(request: Request):
     try:
         date.fromisoformat(month + "-01")
     except ValueError:
-        return JSONResponse({"error": "Choose a valid bill month."}, status_code=400)
+        return JSONResponse({"error": "Escolha um mês de fatura válido."}, status_code=400)
 
     candidates = {item["pattern"]: item for item in _group_recurring_other(month)}
     allowed = set(_all_categories())
@@ -416,9 +421,9 @@ async def apply_recurring_category(request: Request):
         if not category:
             continue
         if category.casefold() == categorize_mod.OTHER.casefold():
-            return JSONResponse({"error": "Choose a category other than Other."}, status_code=400)
+            return JSONResponse({"error": "Escolha uma categoria diferente de Outros."}, status_code=400)
         if category not in allowed and len(category) < 2:
-            return JSONResponse({"error": "New category names must have at least two characters."}, status_code=400)
+            return JSONResponse({"error": "Nomes de categoria novos precisam de pelo menos dois caracteres."}, status_code=400)
         matched = [tx for tx in db.list_transactions(statement=month)
                    if tx["category"] == categorize_mod.OTHER
                    and (name := categorize_mod.normalize(merchants.canonical(tx["merchant"])))
@@ -428,7 +433,7 @@ async def apply_recurring_category(request: Request):
         submitted.append((pattern, category, matched))
 
     if not submitted:
-        return JSONResponse({"error": "Choose a category for at least one vendor."}, status_code=400)
+        return JSONResponse({"error": "Escolha uma categoria para pelo menos um estabelecimento."}, status_code=400)
 
     applied = []
     for pattern, category, matched in submitted:
@@ -481,7 +486,7 @@ async def save_overview_settings(request: Request):
             db.delete_settings(key)
         else:
             db.set_setting(key, str(amount))
-    return _redirect("/settings", notice="Overview income and savings settings saved.")
+    return _redirect("/settings", notice="Configurações de renda e poupança da visão geral salvas.")
 
 
 @app.post("/settings/upload-templates")
@@ -491,12 +496,12 @@ async def save_upload_templates(request: Request):
                       if key.startswith("template_")
                       and key.removeprefix("template_") in UPLOAD_TEMPLATES)
     if not selected:
-        return _redirect("/settings", error="Enable at least one screenshot template.")
+        return _redirect("/settings", error="Ative pelo menos um modelo de captura.")
     db.set_setting(UPLOAD_TEMPLATES_SETTING,
                    json.dumps(selected, separators=(",", ":")))
     labels = ", ".join(UPLOAD_TEMPLATES[key].split(" (")[0]
                         for key in selected)
-    return _redirect("/settings", notice=f"Screenshot templates enabled: {labels}.")
+    return _redirect("/settings", notice=f"Modelos de captura ativados: {labels}.")
 
 
 @app.get("/docs/category-rules-guide", response_class=HTMLResponse)
@@ -519,7 +524,7 @@ async def update_bank_days(request: Request):
     form = await request.form()
     bank = (form.get("bank") or "").strip()
     if bank not in db.card_banks():
-        return _redirect("/settings", error="Choose a bank from the bank list.")
+        return _redirect("/settings", error="Escolha um banco da lista.")
     ok, message = db.set_bank_days(bank,
                                    closing_day=form.get("closing_day"),
                                    due_day=form.get("due_day"))
@@ -533,7 +538,7 @@ async def mark_bill_paid(request: Request):
     bank = (form.get("bank") or "").strip()
     statement_month = (form.get("statement") or "").strip()
     if bank not in db.card_banks() or not statement_month[:4].isdigit():
-        return _redirect("/", error="That bill is not in the list.")
+        return _redirect("/", error="Essa fatura não está na lista.")
     db.mark_bill_paid(bank, statement_month,
                       reporting.bill_total(bank, statement_month))
     return _redirect(form.get("return_to") or "/",
@@ -574,13 +579,13 @@ async def update_bank_cutoff(request: Request):
     form = await request.form()
     bank = (form.get("bank") or "").strip()
     if bank not in db.card_banks():
-        return _redirect("/settings", error="Choose a bank from the bank list.")
+        return _redirect("/settings", error="Escolha um banco da lista.")
     try:
         day = int(form.get("cutoff") or "")
     except ValueError:
-        return _redirect("/settings", error="Cutoff day must be a number from 1 to 31.")
+        return _redirect("/settings", error="O dia de fechamento precisa ser um número de 1 a 31.")
     if not 1 <= day <= 31:
-        return _redirect("/settings", error="Cutoff day must be between 1 and 31.")
+        return _redirect("/settings", error="O dia de fechamento precisa estar entre 1 e 31.")
     statement.save_cutoff(day, bank)
     return _redirect("/settings", notice=f"{bank} statement cutoff set to day {day}.")
 
@@ -596,21 +601,21 @@ async def save_spending_limit(request: Request):
     amount_cents = parsing.parse_money_input(form.get("limit") or "")
     until = parsing.parse_date_input(form.get("until") or "")
     if amount_cents is None or amount_cents <= 0:
-        return _redirect("/", error="Give the limit as an amount, like 300,00.")
+        return _redirect("/", error="Informe o limite como um valor, tipo 300,00.")
     if not until:
-        return _redirect("/", error="Say which day the limit has to last until.")
+        return _redirect("/", error="Diga até que dia o limite precisa durar.")
     if until < date.today().isoformat():
-        return _redirect("/", error="That date has already gone by.")
+        return _redirect("/", error="Essa data já passou.")
 
     budget.save(amount_cents, until)
-    return _redirect("/", notice=f"Limit set: {parsing.format_cents(amount_cents)}"
-                                f" to last until {until}.")
+    return _redirect("/", notice=f"Limite definido: {parsing.format_cents(amount_cents)}"
+                                f" até {until}.")
 
 
 @app.post("/spending-limit/clear")
 def clear_spending_limit():
     budget.clear()
-    return _redirect("/", notice="Spending limit removed.")
+    return _redirect("/", notice="Limite de gastos removido.")
 
 
 # --------------------------------------------------------------------------
@@ -634,11 +639,11 @@ async def upload(request: Request):
     uploads = [f for f in form.getlist("screenshot")
                if isinstance(f, UploadFile) and f.filename]
     if not uploads:
-        return _redirect("/upload", error="Choose at least one screenshot.")
+        return _redirect("/upload", error="Escolha pelo menos uma captura.")
 
     card = (form.get("card") or "").strip()
     if card not in db.card_banks():
-        return _redirect("/upload", error="Choose the card these screenshots are from.")
+        return _redirect("/upload", error="Escolha o cartão de onde vieram as capturas.")
     engine = (form.get("engine") or "auto").strip()
     taken_on = parsing.parse_date_input(form.get("taken_on") or "")
     reference = date.fromisoformat(taken_on) if taken_on else None
@@ -653,12 +658,12 @@ async def upload(request: Request):
                                   reference=reference, card=card)
     if not result["batch_id"]:
         return _redirect("/upload",
-                         error="; ".join(result["failures"]) or "Nothing could be read.")
+                         error="; ".join(result["failures"]) or "Nada pôde ser lido.")
 
     error = "; ".join(result["failures"]) if result["failures"] else None
     if result["rows"] == 0:
         error = ((error + "; ") if error else "") + \
-            "No purchases were recognised. The raw OCR text is on the confirm page."
+            "Nenhuma compra reconhecida. O texto do OCR está na página de confirmação."
     return _redirect(f"/confirm/{result['batch_id']}", error=error)
 
 
@@ -666,7 +671,7 @@ async def upload(request: Request):
 def confirm(request: Request, batch_id: str):
     records = db.get_batch(batch_id)
     if not records:
-        return _redirect("/", error="That upload no longer exists.")
+        return _redirect("/", error="Essa importação não existe mais.")
 
     rows = []
     for record in records:
@@ -735,21 +740,21 @@ async def set_confirm_card(request: Request, batch_id: str):
     form = await request.form()
     card = (form.get("card") or "").strip()
     if not db.get_batch(batch_id):
-        return _redirect("/imports", error="That batch no longer exists.")
+        return _redirect("/imports", error="Esse lote não existe mais.")
     if card not in db.card_banks():
-        return _redirect(f"/confirm/{batch_id}", error="Choose a card from the list.")
+        return _redirect(f"/confirm/{batch_id}", error="Escolha um cartão da lista.")
     db.set_batch_card(batch_id, card)
-    return _redirect(f"/confirm/{batch_id}", notice=f"Every row in this batch is now on {card}.")
+    return _redirect(f"/confirm/{batch_id}", notice=f"Todas as linhas deste lote agora estão em {card}.")
 
 
 @app.post("/confirm/{batch_id}")
 async def save_batch(request: Request, batch_id: str):
     records = db.get_batch(batch_id)
     if not records:
-        return _redirect("/", error="That upload no longer exists.")
+        return _redirect("/", error="Essa importação não existe mais.")
     if not db.batch_card(batch_id):
         return _redirect(f"/confirm/{batch_id}",
-                         error="Choose the card for this batch before saving.")
+                         error="Escolha o cartão deste lote antes de salvar.")
 
     form = await request.form()
     indexes = sorted({int(key.rsplit("_", 1)[-1]) for key in form
@@ -833,12 +838,12 @@ async def save_batch(request: Request, batch_id: str):
                               for record in records)
     db.set_batch_status(batch_id, "saved" if saved or has_statement_total else "discarded")
 
-    notice = (f"Saved {saved} transaction(s)." if saved else
-              "Saved the statement total; no transactions were added.")
+    notice = (f"Salvos {saved} lançamento(s)." if saved else
+              "Total da fatura salvo; nenhum lançamento foi adicionado.")
     if skipped_duplicate:
-        notice += f" Blocked {skipped_duplicate} duplicate(s)."
+        notice += f" {skipped_duplicate} duplicado(s) bloqueado(s)."
     if skipped_incomplete:
-        notice += f" Skipped {skipped_incomplete} incomplete row(s)."
+        notice += f" {skipped_incomplete} linha(s) incompleta(s) ignorada(s)."
     _publish_after_import()
     return _redirect("/", notice=notice)
 
@@ -873,13 +878,13 @@ async def save_statement_cutoff(request: Request):
     form = await request.form()
     bank = (form.get("bank") or "Inter").strip()
     if bank not in db.card_banks():
-        return _redirect("/settings", error="Choose a bank from Settings.")
+        return _redirect("/settings", error="Escolha um banco em Configurações.")
     try:
         day = int(form.get("cutoff") or "")
     except ValueError:
-        return _redirect("/settings", error="Cutoff day must be a number from 1 to 31.")
+        return _redirect("/settings", error="O dia de fechamento precisa ser um número de 1 a 31.")
     if day < 1 or day > 31:
-        return _redirect("/settings", error="Cutoff day must be between 1 and 31.")
+        return _redirect("/settings", error="O dia de fechamento precisa estar entre 1 e 31.")
     statement.save_cutoff(day, bank)
     return _redirect("/settings", notice=f"{bank} statement cutoff set to day {day} of each month.")
 
@@ -913,13 +918,13 @@ async def import_csv(request: Request):
     form = await request.form()
     upload_file = form.get("file")
     if not isinstance(upload_file, UploadFile) or not upload_file.filename:
-        return _redirect("/import-csv", error="Choose a CSV file first.")
+        return _redirect("/import-csv", error="Escolha um arquivo CSV primeiro.")
 
     payload = await upload_file.read()
     if not payload:
-        return _redirect("/import-csv", error="That file was empty.")
+        return _redirect("/import-csv", error="Esse arquivo está vazio.")
     if len(payload) > config.MAX_UPLOAD_BYTES:
-        return _redirect("/import-csv", error="That file is too large.")
+        return _redirect("/import-csv", error="Esse arquivo é grande demais.")
 
     for encoding in ("utf-8-sig", "utf-8", "latin-1"):
         try:
@@ -928,7 +933,7 @@ async def import_csv(request: Request):
         except UnicodeDecodeError:
             continue
     else:
-        return _redirect("/import-csv", error="Could not decode that file as text.")
+        return _redirect("/import-csv", error="Não foi possível ler esse arquivo como texto.")
 
     try:
         parsed, problems = csv_io.parse_csv(text)
@@ -936,8 +941,8 @@ async def import_csv(request: Request):
         return _redirect("/import-csv", error=str(exc))
 
     if not parsed:
-        detail = problems[0] if problems else "no usable rows found"
-        return _redirect("/import-csv", error=f"Nothing to import: {detail}")
+        detail = problems[0] if problems else "nenhuma linha utilizável"
+        return _redirect("/import-csv", error=f"Nada para importar: {detail}")
 
     for tx in parsed:
         tx.source_image = upload_file.filename
@@ -976,7 +981,7 @@ def review_redirect(import_id: int):
     """Re-reviewing a single import means opening the batch it belongs to."""
     record = db.get_import(import_id)
     if record is None:
-        return _redirect("/imports", error="That import no longer exists.")
+        return _redirect("/imports", error="Essa importação não existe mais.")
     return _redirect(f"/confirm/{record['batch_id'] or ('single-' + str(import_id))}")
 
 
@@ -985,26 +990,26 @@ def delete_import(import_id: int):
     filename = db.delete_import(import_id)
     if filename:
         (config.UPLOAD_DIR / filename).unlink(missing_ok=True)
-    return _redirect("/imports", notice="Import deleted.")
+    return _redirect("/imports", notice="Importação excluída.")
 
 
 @app.post("/imports/batch/{batch_id}/discard")
 def discard_import_batch(batch_id: str):
     if not db.get_batch(batch_id):
-        return _redirect("/imports", error="That batch no longer exists.")
+        return _redirect("/imports", error="Esse lote não existe mais.")
     db.set_batch_status(batch_id, "discarded")
-    return _redirect("/imports", notice="Batch discarded. Nothing was saved.")
+    return _redirect("/imports", notice="Lote descartado. Nada foi salvo.")
 
 
 @app.get("/imports/{import_id}/image")
 def import_image(import_id: int):
     record = db.get_import(import_id)
     if record is None or not record["filename"]:
-        return _redirect("/imports", error="That import has no image.")
+        return _redirect("/imports", error="Essa importação não tem imagem.")
     # Resolved through the DB record, so no user-supplied path reaches disk.
     path = config.UPLOAD_DIR / record["filename"]
     if not path.exists():
-        return _redirect("/imports", error="The image file is missing.")
+        return _redirect("/imports", error="O arquivo de imagem está faltando.")
     return FileResponse(path)
 
 
@@ -1020,13 +1025,13 @@ async def create_transaction(request: Request):
     amount_cents = parsing.parse_money_input(form.get("amount") or "")
     occurred_on = parsing.parse_date_input(form.get("date") or "")
     if not merchant or amount_cents is None or not occurred_on:
-        return _redirect("/", error="Merchant, amount and date are all required.")
+        return _redirect("/", error="Estabelecimento, valor e data são obrigatórios.")
 
     category = (form.get("category") or "").strip() or categorize_mod.categorize(
         merchant, amount_cents)
     bank = (form.get("bank") or "").strip()
     if bank not in db.card_banks():
-        return _redirect("/", error="Choose the card this purchase was made on.")
+        return _redirect("/", error="Escolha o cartão em que a compra foi feita.")
     db.insert_transactions([{
         "occurred_on": occurred_on,
         "occurred_time": (form.get("time") or "").strip() or None,
@@ -1039,14 +1044,14 @@ async def create_transaction(request: Request):
         "import_id": None,
         "raw_line": None,
     }])
-    return _redirect("/", notice="Transaction added.")
+    return _redirect("/", notice="Lançamento adicionado.")
 
 
 @app.get("/transactions/{tx_id}/edit", response_class=HTMLResponse)
 def edit_transaction_form(request: Request, tx_id: int):
     tx = db.get_transaction(tx_id)
     if tx is None:
-        return _redirect("/", error="That transaction no longer exists.")
+        return _redirect("/", error="Esse lançamento não existe mais.")
     transaction_banks = db.card_banks()
     if tx["bank"] not in transaction_banks:
         transaction_banks.append(tx["bank"])
@@ -1058,7 +1063,7 @@ def edit_transaction_form(request: Request, tx_id: int):
 async def edit_transaction(request: Request, tx_id: int):
     tx = db.get_transaction(tx_id)
     if tx is None:
-        return _redirect("/", error="That transaction no longer exists.")
+        return _redirect("/", error="Esse lançamento não existe mais.")
 
     form = await request.form()
     merchant = merchants.canonical((form.get("merchant") or "").strip())
@@ -1066,7 +1071,7 @@ async def edit_transaction(request: Request, tx_id: int):
     occurred_on = parsing.parse_date_input(form.get("date") or "")
     if not merchant or amount_cents is None or not occurred_on:
         return _redirect(f"/transactions/{tx_id}/edit",
-                         error="Merchant, amount and date are all required.")
+                         error="Estabelecimento, valor e data são obrigatórios.")
 
     category = (form.get("category") or "").strip() or categorize_mod.OTHER
     bank = (form.get("bank") or "Inter").strip()
@@ -1087,13 +1092,13 @@ async def edit_transaction(request: Request, tx_id: int):
     )
     if category != tx["category"]:
         categorize_mod.learn(merchant, category)
-    return _redirect("/", notice="Transaction updated.")
+    return _redirect("/", notice="Lançamento atualizado.")
 
 
 @app.post("/transactions/{tx_id}/delete")
 def remove_transaction(tx_id: int):
     db.delete_transaction(tx_id)
-    return _redirect("/", notice="Transaction deleted.")
+    return _redirect("/", notice="Lançamento excluído.")
 
 
 @app.post("/transactions/bulk-edit")
@@ -1111,9 +1116,9 @@ async def bulk_edit(request: Request):
     if bank not in db.card_banks():
         bank = ""
     if not tx_ids:
-        return _redirect(back, error="Tick at least one transaction first.")
+        return _redirect(back, error="Marque pelo menos um lançamento primeiro.")
     if not category and not occurred_on and not bank:
-        return _redirect(back, error="Pick a category, a date, a bank, or a combination.")
+        return _redirect(back, error="Escolha uma categoria, uma data, um banco, ou uma combinação.")
 
     changed = db.bulk_update(tx_ids, category=category or None,
                             occurred_on=occurred_on or None,
@@ -1126,12 +1131,12 @@ async def bulk_edit(request: Request):
             if tx is not None:
                 categorize_mod.learn(tx["merchant"], category)
 
-    applied = " and ".join(filter(None, [
-        f"category {category}" if category else "",
-        f"date {occurred_on}" if occurred_on else "",
-        f"bank {bank}" if bank else "",
+    applied = " e ".join(filter(None, [
+        f"categoria {category}" if category else "",
+        f"data {occurred_on}" if occurred_on else "",
+        f"banco {bank}" if bank else "",
     ]))
-    return _redirect(back, notice=f"Changed {changed} transaction(s): {applied}.")
+    return _redirect(back, notice=f"Alterados {changed} lançamento(s): {applied}.")
 
 
 # --------------------------------------------------------------------------
@@ -1151,7 +1156,7 @@ async def save_category_rule(request: Request):
     category = (form.get("category") or "").strip()
     previous = (form.get("previous_pattern") or "").strip() or None
     if category not in _all_categories():
-        return _redirect("/settings", error="Choose a category from the list.")
+        return _redirect("/settings", error="Escolha uma categoria da lista.")
     ok, message = db.save_merchant_rule(pattern, category, previous)
     return _redirect("/settings", notice=message if ok else None,
                      error=None if ok else message)
@@ -1163,7 +1168,7 @@ async def delete_rule(request: Request):
     pattern = (form.get("pattern") or "").strip()
     if pattern:
         db.delete_merchant_rule(pattern)
-    return _redirect("/settings", notice="Category rule removed.")
+    return _redirect("/settings", notice="Regra de categoria removida.")
 
 
 # --------------------------------------------------------------------------
@@ -1183,31 +1188,31 @@ def _installment_form(form, month: str,
     total_raw = (form.get("total") or "").strip()
 
     if not description or not bank:
-        return None, "Give the expense a name and a bank."
+        return None, "Dê um nome e um banco à despesa."
     if bank not in (allowed_banks if allowed_banks is not None else db.active_banks()):
-        return None, "Choose an active bank from Settings."
+        return None, "Escolha um banco ativo em Configurações."
     if monthly_cents is None or monthly_cents <= 0:
-        return None, "The installment amount must be a positive number."
+        return None, "O valor da parcela precisa ser um número positivo."
     if not total_raw.isdigit():
-        return None, "The total number of installments must be a whole number."
+        return None, "O total de parcelas precisa ser um número inteiro."
     if not first_month_raw and not current_raw.lstrip("-").isdigit():
-        return None, "Enter which installment is billed this month."
+        return None, "Informe qual parcela é cobrada neste mês."
 
     total = int(total_raw)
     if total < 1:
-        return None, "A plan needs at least one installment."
+        return None, "Um plano precisa de pelo menos uma parcela."
     if first_month_raw:
         try:
             date.fromisoformat(first_month_raw + "-01")
         except ValueError:
-            return None, "Choose a valid start month."
+            return None, "Escolha um mês de início válido."
         first_month = first_month_raw
     else:
         current = int(current_raw)
         first_month = db.shift_month(month, -(current - 1))
     if not first_month_raw and current > total:
-        return None, (f"This month cannot be installment {current} of a "
-                      f"{total}-installment plan.")
+        return None, (f"Este mês não pode ser a parcela {current} de um "
+                      f"plano de {total} parcelas.")
 
     return {
         "description": description,
@@ -1312,14 +1317,14 @@ async def create_installment(request: Request):
         return _redirect(f"/installments?month={month}", error=error)
     db.create_installment(**values)
     return _redirect(f"/installments?month={month}",
-                     notice=f"Added {values['description']}.")
+                     notice=f"Adicionado: {values['description']}.")
 
 
 @app.get("/installments/{item_id}/edit", response_class=HTMLResponse)
 def edit_installment_form(request: Request, item_id: int):
     row = db.get_installment(item_id)
     if row is None:
-        return _redirect("/installments", error="That plan no longer exists.")
+        return _redirect("/installments", error="Esse plano não existe mais.")
     month = _view_month(request)
     banks = db.active_banks()
     if row["bank"] not in banks:
@@ -1333,7 +1338,7 @@ def edit_installment_form(request: Request, item_id: int):
 async def edit_installment(request: Request, item_id: int):
     existing = db.get_installment(item_id)
     if existing is None:
-        return _redirect("/installments", error="That plan no longer exists.")
+        return _redirect("/installments", error="Esse plano não existe mais.")
     form = await request.form()
     month = (form.get("month") or "").strip() or statement.current_statement()
     allowed_banks = db.active_banks()
@@ -1347,13 +1352,13 @@ async def edit_installment(request: Request, item_id: int):
         monthly_cents=values["monthly_cents"],
         total_installments=values["total"],
         first_month=values["first_month"], bank=values["bank"])
-    return _redirect(f"/installments?month={month}", notice="Plan updated.")
+    return _redirect(f"/installments?month={month}", notice="Plano atualizado.")
 
 
 @app.post("/installments/{item_id}/delete")
 def remove_installment(item_id: int):
     db.delete_installment(item_id)
-    return _redirect("/installments", notice="Plan removed.")
+    return _redirect("/installments", notice="Plano removido.")
 
 
 # --------------------------------------------------------------------------
@@ -1368,11 +1373,11 @@ def _subscription_form(form, allowed_banks: list[str] | None = None
     monthly_cents = parsing.parse_money_input(form.get("monthly") or "")
 
     if not description or not bank:
-        return None, "Give the subscription a name and a bank."
+        return None, "Dê um nome e um banco à assinatura."
     if bank not in (allowed_banks if allowed_banks is not None else db.active_banks()):
-        return None, "Choose an active bank from Settings."
+        return None, "Escolha um banco ativo em Configurações."
     if monthly_cents is None or monthly_cents <= 0:
-        return None, "The monthly amount must be a positive number."
+        return None, "O valor mensal precisa ser um número positivo."
     return {"description": description, "monthly_cents": monthly_cents,
             "bank": bank}, None
 
@@ -1414,14 +1419,14 @@ async def link_subscription_charge(request: Request):
         charge_id = int(form.get("charge_id", ""))
         subscription_id = int(form.get("subscription_id", ""))
     except (TypeError, ValueError):
-        return _redirect("/subscriptions", error="Choose a charge and subscription.")
+        return _redirect("/subscriptions", error="Escolha uma cobrança e uma assinatura.")
     charge = db.get_transaction(charge_id)
     subscription = db.get_subscription(subscription_id)
     if (not charge or not charge["is_subscription"] or not subscription
             or charge["bank"] != subscription["bank"]):
-        return _redirect("/subscriptions", error="That subscription charge could not be linked.")
+        return _redirect("/subscriptions", error="Não foi possível vincular essa cobrança.")
     db.link_subscription_charge(charge_id, subscription_id)
-    return _redirect("/subscriptions", notice=f"Linked {charge['merchant']} to {subscription['description']}.")
+    return _redirect("/subscriptions", notice=f"Vinculada a cobrança {charge['merchant']} à assinatura {subscription['description']}.")
 
 
 @app.post("/subscriptions/new")
@@ -1431,14 +1436,14 @@ async def create_subscription(request: Request):
     if error:
         return _redirect("/subscriptions", error=error)
     db.create_subscription(**values)
-    return _redirect("/subscriptions", notice=f"Added {values['description']}.")
+    return _redirect("/subscriptions", notice=f"Adicionado: {values['description']}.")
 
 
 @app.get("/subscriptions/{item_id}/edit", response_class=HTMLResponse)
 def edit_subscription_form(request: Request, item_id: int):
     row = db.get_subscription(item_id)
     if row is None:
-        return _redirect("/subscriptions", error="That subscription no longer exists.")
+        return _redirect("/subscriptions", error="Essa assinatura não existe mais.")
     banks = db.active_banks()
     if row["bank"] not in banks:
         banks.append(row["bank"])
@@ -1449,7 +1454,7 @@ def edit_subscription_form(request: Request, item_id: int):
 async def edit_subscription(request: Request, item_id: int):
     existing = db.get_subscription(item_id)
     if existing is None:
-        return _redirect("/subscriptions", error="That subscription no longer exists.")
+        return _redirect("/subscriptions", error="Essa assinatura não existe mais.")
     form = await request.form()
     allowed_banks = db.active_banks()
     if existing["bank"] not in allowed_banks:
@@ -1459,13 +1464,13 @@ async def edit_subscription(request: Request, item_id: int):
         return _redirect(f"/subscriptions/{item_id}/edit", error=error)
     db.update_subscription(item_id, description=values["description"],
                            monthly_cents=values["monthly_cents"], bank=values["bank"])
-    return _redirect("/subscriptions", notice="Subscription updated.")
+    return _redirect("/subscriptions", notice="Assinatura atualizada.")
 
 
 @app.post("/subscriptions/{item_id}/delete")
 def remove_subscription(item_id: int):
     db.delete_subscription(item_id)
-    return _redirect("/subscriptions", notice="Subscription removed.")
+    return _redirect("/subscriptions", notice="Assinatura removida.")
 
 
 # --------------------------------------------------------------------------
@@ -1479,13 +1484,13 @@ def _fixed_form(form) -> tuple[dict | None, str | None]:
     due_raw = (form.get("due_day") or "").strip()
 
     if not description:
-        return None, "Give the expense a name."
+        return None, "Dê um nome à despesa."
     if monthly_cents is None or monthly_cents <= 0:
-        return None, "The amount must be a positive number."
+        return None, "O valor precisa ser um número positivo."
     due_day = None
     if due_raw:
         if not due_raw.isdigit() or not 1 <= int(due_raw) <= 31:
-            return None, "The due day must be a number between 1 and 31."
+            return None, "O dia de vencimento precisa ser um número entre 1 e 31."
         due_day = int(due_raw)
 
     return {"description": description, "monthly_cents": monthly_cents,
@@ -1519,7 +1524,7 @@ async def create_fixed(request: Request):
         return _redirect(f"/fixed?month={month}", error=error)
     db.create_fixed_expense(**values)
     return _redirect(f"/fixed?month={month}",
-                     notice=f"Added {values['description']}.")
+                     notice=f"Adicionado: {values['description']}.")
 
 
 @app.post("/fixed/{item_id}/toggle")
@@ -1527,7 +1532,7 @@ async def toggle_fixed(request: Request, item_id: int):
     """Ticks a bill off for one month, or un-ticks it."""
     row = db.get_fixed_expense(item_id)
     if row is None:
-        return _redirect("/fixed", error="That expense no longer exists.")
+        return _redirect("/fixed", error="Essa despesa não existe mais.")
 
     form = await request.form()
     month = (form.get("month") or "").strip() or commitments.this_month()
@@ -1543,7 +1548,7 @@ async def toggle_fixed(request: Request, item_id: int):
 def edit_fixed_form(request: Request, item_id: int):
     row = db.get_fixed_expense(item_id)
     if row is None:
-        return _redirect("/fixed", error="That expense no longer exists.")
+        return _redirect("/fixed", error="Essa despesa não existe mais.")
     return _render(request, "fixed_edit.html", item=row,
                    month=_view_month(request),
                    months_paid=db.fixed_expense_months())
@@ -1552,19 +1557,19 @@ def edit_fixed_form(request: Request, item_id: int):
 @app.post("/fixed/{item_id}/edit")
 async def edit_fixed(request: Request, item_id: int):
     if db.get_fixed_expense(item_id) is None:
-        return _redirect("/fixed", error="That expense no longer exists.")
+        return _redirect("/fixed", error="Essa despesa não existe mais.")
     form = await request.form()
     values, error = _fixed_form(form)
     if error:
         return _redirect(f"/fixed/{item_id}/edit", error=error)
     db.update_fixed_expense(item_id, **values)
-    return _redirect("/fixed", notice="Expense updated.")
+    return _redirect("/fixed", notice="Despesa atualizada.")
 
 
 @app.post("/fixed/{item_id}/delete")
 def remove_fixed(item_id: int):
     db.delete_fixed_expense(item_id)
-    return _redirect("/fixed", notice="Expense removed.")
+    return _redirect("/fixed", notice="Despesa removida.")
 
 
 # --------------------------------------------------------------------------

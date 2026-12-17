@@ -230,7 +230,7 @@ def render_win98(view: dict, now: datetime) -> bytes:
     draw.text((right - 26, 190), f"{pct}%" if pct is not None else "—",
               font=_font("mono", 26), fill=DARK, anchor="rm")
     _blocks(draw, (left + 26, 214, right - 26, 256), (pct or 0) / 100)
-    note = ("Renda não definida em Settings" if pct is None
+    note = ("Renda não definida em Configurações" if pct is None
             else "valor da renda não é exibido")
     draw.text((left + 26, 286), note, font=_font("regular", 17),
               fill=(80, 80, 80), anchor="lm")
@@ -323,7 +323,7 @@ def render_terminal(view: dict, now: datetime) -> bytes:
     draw.text((left, y), f"RESUMO // {_month_label(view).upper()}",
               font=mono(28), fill=green, anchor="lm")
     y += 62
-    draw.text((left, y), "TOTAL DO MES", font=mono(20), fill=dim, anchor="lm")
+    draw.text((left, y), "TOTAL DO MÊS", font=mono(20), fill=dim, anchor="lm")
     draw.text((right, y), _money(total), font=mono(46), fill=green, anchor="rm")
     y += 60
     if pct is None:
@@ -338,7 +338,7 @@ def render_terminal(view: dict, now: datetime) -> bytes:
     draw.line([(left, y), (right, y)], fill=dim, width=1)
     y += 40
 
-    draw.text((left, y), ">> COMPOSICAO", font=mono(22), fill=amber, anchor="lm")
+    draw.text((left, y), ">> COMPOSIÇÃO", font=mono(22), fill=amber, anchor="lm")
     y += 42
     for label, cents in _composition(view):
         share = (cents / total) if total else 0
@@ -371,7 +371,7 @@ def render_terminal(view: dict, now: datetime) -> bytes:
     y += 12
     draw.line([(left, y), (right, y)], fill=dim, width=1)
     y += 36
-    draw.text((left, y), ">> PROXIMOS MESES", font=mono(22), fill=amber, anchor="lm")
+    draw.text((left, y), ">> PRÓXIMOS MESES", font=mono(22), fill=amber, anchor="lm")
     y += 42
     months = view.get("installment_months") or []
     highest = max((row["cents"] for row in months), default=0) or 1
@@ -637,7 +637,7 @@ def render_receipt(view: dict, now: datetime) -> bytes:
     draw.text((left, y), "- " * 30, font=mono(18), fill=mute, anchor="lm")
     y += 40
 
-    _leader(draw, y, "TOTAL DO MES", _money(total), mono(26), left, right)
+    _leader(draw, y, "TOTAL DO MÊS", _money(total), mono(26), left, right)
     y += 38
     if pct is not None:
         _leader(draw, y, "COMPROMETIDO", f"{pct}%", mono(20), left, right)
@@ -651,7 +651,7 @@ def render_receipt(view: dict, now: datetime) -> bytes:
     draw.text((left, y), "- " * 30, font=mono(18), fill=mute, anchor="lm")
     y += 38
 
-    draw.text((left, y), "COMPOSICAO", font=mono(18), fill=ink, anchor="lm")
+    draw.text((left, y), "COMPOSIÇÃO", font=mono(18), fill=ink, anchor="lm")
     y += 34
     for label, cents in _composition(view):
         _leader(draw, y, label.upper(), _money(cents), mono(20), left, right)
@@ -675,7 +675,7 @@ def render_receipt(view: dict, now: datetime) -> bytes:
     y += 8
     draw.text((left, y), "- " * 30, font=mono(18), fill=mute, anchor="lm")
     y += 34
-    draw.text((left, y), "PROXIMOS MESES", font=mono(18), fill=ink, anchor="lm")
+    draw.text((left, y), "PRÓXIMOS MESES", font=mono(18), fill=ink, anchor="lm")
     y += 32
     months = view.get("installment_months") or []
     for start in range(0, len(months[:6]), 3):

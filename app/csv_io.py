@@ -82,10 +82,10 @@ def parse_csv(text: str) -> tuple[list[ParsedTransaction], list[str]]:
 
     missing = [name for name in ("date", "merchant", "amount") if name not in mapping]
     if missing:
-        found = ", ".join(reader.fieldnames or []) or "nothing"
+        found = ", ".join(reader.fieldnames or []) or "nada"
         raise CsvFormatError(
-            f"The CSV needs {', '.join(missing)} column(s). Found: {found}. "
-            f"Expected header: {','.join(COLUMNS)}")
+            f"O CSV precisa das colunas {', '.join(missing)}. Encontrado: {found}. "
+            f"Cabeçalho esperado: {','.join(COLUMNS)}")
 
     transactions: list[ParsedTransaction] = []
     problems: list[str] = []
@@ -104,8 +104,8 @@ def parse_csv(text: str) -> tuple[list[ParsedTransaction], list[str]]:
 
         if not merchant or occurred_on is None or amount_cents is None:
             problems.append(
-                f"Row {number}: skipped, needs a date, a merchant and an amount "
-                f"(got date={field('date')!r}, merchant={merchant!r}, "
+                f"Linha {number}: ignorada, precisa de data, estabelecimento e valor "
+                f"(recebido date={field('date')!r}, merchant={merchant!r}, "
                 f"amount={field('amount')!r})")
             continue
 
@@ -125,7 +125,7 @@ def parse_csv(text: str) -> tuple[list[ParsedTransaction], list[str]]:
             occurred_time=occurred_time,
             currency=field("currency") or config.CURRENCY,
             category=field("category"),
-            raw_line=f"CSV row {number}",
+            raw_line=f"Linha CSV {number}",
             confidence=1.0,
             date_source="line",
             bank=field("bank") or "Inter",

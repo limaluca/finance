@@ -55,7 +55,10 @@ Notes:
 - **Card detection:** an Itaú, C6 or Inter layout sets the card on the batch
   automatically (the reply shows `Cartão detectado: C6`). A Wallet or generic
   screenshot has no bank in it, so the approval page asks you to choose the card.
-- Albums become one batch with one review link.
+- Albums become one batch with one review link. Separate images sent on the
+  same day join that day's pending batch, so you review once per day sent (not
+  per image or per expense date). After **Confirmar e salvar** the app returns to
+  **Histórico de importações** where the pending queue lives.
 - **Installments (C6):** a line like `Parcela 1 de 2 · R$ 59,99` keeps the
   installment as a normal expense tagged `parcela` and, when saved, creates the
   plan in **Parcelas** automatically (2x R$ 59,99 starting in that bill's month).

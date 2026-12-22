@@ -334,14 +334,26 @@ class IngestBot:
                              "\n".join(failures))
             return
 
-        result = self.ingest.ingest_images(items, reference=reference)
+        # One pending batch per day the user sent images: individually sent
+        # screenshots join today's waiting batch so review happens by day.
+        day_key = f"telegram_day_batch:{reference.isoformat()}"
+        batch_id = db.get_setting(day_key)
+        if batch_id:
+            records = db.get_batch(batch_id)
+            if not any(record["status"] == "pending" for record in records):
+                batch_id = None
+        result = self.ingest.ingest_images(items, reference=reference,
+                                           batch_id=batch_id)
         if not result.get("batch_id"):
             detail = "\n".join(result.get("failures") or [])
             self.client.send("Nada pôde ser lido. " + (detail or "Tente outra imagem."))
             return
 
-        text, _ = format_batch(result["batch_id"], len(items),
-                               card=result.get("card"), module=self.ingest)
+        batch_id = result["batch_id"]
+        db.set_setting(day_key, batch_id)
+        card = result.get("card") or db.batch_card(batch_id)
+        text, _ = format_batch(batch_id, len(items),
+                               card=card, module=self.ingest)
         if failures:
             text += "\n\n" + "\n".join(_escape(f) for f in failures)
         self.client.send(text)

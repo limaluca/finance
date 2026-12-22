@@ -870,7 +870,7 @@ async def save_batch(request: Request, batch_id: str):
     if skipped_incomplete:
         notice += f" {skipped_incomplete} linha(s) incompleta(s) ignorada(s)."
     _publish_after_import()
-    return _redirect("/", notice=notice)
+    return _redirect("/imports", notice=notice)
 
 
 def _publish_after_import() -> None:

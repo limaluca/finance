@@ -51,12 +51,16 @@ WALLET = [
 class FakeIngest:
     def __init__(self):
         self.ingested = []
+        self.batch_ids = []
         self.saved = []
         self.discarded = []
 
-    def ingest_images(self, items, engine=None, reference=None):
+    def ingest_images(self, items, engine=None, reference=None,
+                      batch_id=None, card=None):
         self.ingested.append((len(items), reference))
-        return {"batch_id": "batch1", "failures": [], "rows": 2, "imports": 1}
+        self.batch_ids.append(batch_id)
+        return {"batch_id": batch_id or "batch1", "failures": [], "rows": 2,
+                "imports": 1}
 
     def batch_rows(self, batch_id):
         return [
@@ -302,6 +306,19 @@ def run() -> int:
                   and "1 já existe" in client.sent[-1][0])
             check("confirmation points to the app",
                   "Import history" in client.sent[-1][0])
+
+            # Same-day images join the day's pending batch.
+            day_ref = date.fromtimestamp(1796600000)
+            day_key = f"telegram_day_batch:{day_ref.isoformat()}"
+            db.create_import(
+                filename="day.jpg", original_name="day.jpg", engine="fake",
+                raw_text="", parsed_json="[]", batch_id="daybat", boxes_json="[]")
+            db.set_setting(day_key, "daybat")
+            fake.batch_ids.clear()
+            machine.handle(_photo_update(update_id=31))
+            check("an image sent the same day reuses that day's batch",
+                  fake.batch_ids == ["daybat"], str(fake.batch_ids))
+            db.set_batch_status("daybat", "discarded")
 
             machine.handle(_callback())
             check("old buttons no longer save", fake.saved == [])

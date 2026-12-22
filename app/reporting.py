@@ -206,12 +206,35 @@ def month_view(month: str | None = None, today: date | None = None) -> dict:
 OVERDUE_WINDOW_DAYS = 45
 
 
-def bill_total(bank: str, statement_month: str) -> int:
-    """What one card bill charges: net purchases plus the installments it carries.
+def subscription_bill_total(bank: str, statement_month: str) -> int:
+    """Subscriptions billed on the main card that are not already statement rows.
 
-    The same rule as the card totals elsewhere in the app, so a bill marked as
-    paid is the number the Summary page shows for it.
+    Only the main card adds its active subscriptions to the bill total. A
+    subscription already covered by a statement charge (linked through
+    `subscription_id`) is not added twice.
     """
+    if bank.casefold() != main_bank().casefold():
+        return 0
+    # Only the current and future bills carry the recurring subscriptions; adding
+    # them to every past statement would invent overdue bills for old months.
+    if statement_month < statement.current_statement(date.today(), bank=bank):
+        return 0
+    linked = {
+        int(tx["subscription_id"])
+        for tx in db.list_transactions(statement=statement_month, bank=bank)
+        if tx["is_subscription"] and tx["subscription_id"]
+    }
+    total = 0
+    for row in db.list_subscriptions():
+        if (row["bank"].casefold() == bank.casefold() and row["active"]
+                and int(row["id"]) not in linked):
+            total += int(row["monthly_cents"])
+    return total
+
+
+def bill_total(bank: str, statement_month: str) -> int:
+    """What one card bill charges: purchases, installments and (for the main
+    card) subscriptions not already appearing as statement rows."""
     purchases = sum(tx["amount_cents"] for tx in
                     db.list_transactions(statement=statement_month, bank=bank)
                     if not tx["installment_id"])
@@ -219,7 +242,8 @@ def bill_total(bank: str, statement_month: str) -> int:
     rollups = commitments.by_bank(installment_rows, (), month=statement_month)
     installments = sum(rollup.monthly_cents for rollup in rollups
                        if rollup.bank.casefold() == bank.casefold())
-    return purchases + installments
+    subscriptions = subscription_bill_total(bank, statement_month)
+    return purchases + installments + subscriptions
 
 
 SHOWN_PER_BANK = 1

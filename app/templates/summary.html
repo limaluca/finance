@@ -47,6 +47,9 @@
         {% if bank == main_bank and main_installments %}
         <span class="label">Inclui {{ money(main_installments) }} em parcelas</span>
         {% endif %}
+        {% if bank == main_bank and main_subscriptions %}
+        <span class="label">Inclui {{ money(main_subscriptions) }} em assinaturas</span>
+        {% endif %}
         {% if bank_bill_totals[bank] is not none %}
         {% set difference = bank_bill_totals[bank] - (main_total if bank == main_bank else card_spending_by_bank[bank]) %}
         {% if difference | abs > 1000 %}

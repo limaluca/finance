@@ -364,10 +364,12 @@ def dashboard(request: Request):
         return_to=str(request.url.path) + (f"?{urlencode(dict(request.query_params))}"
                                            if request.query_params else ""),
         building_statement=building,
-        selected_period=(statement.period_label(selected_statement, bank=bank)
-                         if bank else
-                         f"Inter {statement.period_label(selected_statement, bank='Inter')} · "
-                         f"Itaú {statement.period_label(selected_statement, bank='Itaú')}"),
+        selected_period=(
+            statement.period_label(selected_statement, bank=bank) if bank else
+            f"{main_bank} {statement.period_label(selected_statement, bank=main_bank)}"
+            if selected_statement == building and main_bank in card_banks else
+            f"Inter {statement.period_label(selected_statement, bank='Inter')} · "
+            f"Itaú {statement.period_label(selected_statement, bank='Itaú')}"),
         displayed_statement=displayed_statement,
         previous_statement=db.shift_month(displayed_statement, -1),
         following_statement=db.shift_month(displayed_statement, 1),
@@ -1811,7 +1813,8 @@ def summary_page(request: Request):
         bank.monthly_cents for bank in main_rollups
         if bank.bank.casefold() == main_bank.casefold()
     )
-    main_total = main_card_spending + main_installments
+    main_subscriptions = reporting.subscription_bill_total(main_bank, statement_month)
+    main_total = main_card_spending + main_installments + main_subscriptions
     summary_banks = [main_bank] if main_bank in card_banks else []
 
     committed = components["committed_total"]
@@ -1850,6 +1853,7 @@ def summary_page(request: Request):
         main_bank=main_bank,
         main_card_spending=main_card_spending,
         main_installments=main_installments,
+        main_subscriptions=main_subscriptions,
         main_total=main_total,
         card_counts=card_counts,
         summary_banks=summary_banks,

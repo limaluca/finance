@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import bot as bot_mod  # noqa: E402
-from app import config, db, ingest, reporting  # noqa: E402
+from app import config, db, ingest, reporting, statement  # noqa: E402
 from app.ocr.base import OcrResult, TextBox  # noqa: E402
 
 CHAT = "123"
@@ -449,6 +449,47 @@ def run() -> int:
             check("both linked charges are excluded; the plan counts once",
                   reporting.bill_total("C6", "2027-01") == 5999
                   and reporting.bill_total("C6", "2027-02") == 5999)
+
+            # --- main card: subscriptions and Itaú folding --------------
+            check("C6 is the main card when configured",
+                  reporting.main_bank() == "C6")
+            sub_id = db.create_subscription("Plano C6", 5000, "C6")
+            check("uncovered C6 subscriptions join the C6 bill",
+                  reporting.bill_total("C6", "2027-01") == 10999,
+                  str(reporting.bill_total("C6", "2027-01")))
+            db.insert_transactions([{
+                "occurred_on": "2026-12-20", "occurred_time": None,
+                "merchant": "Cobranca C6", "amount_cents": 5000,
+                "currency": "BRL", "category": "Subscriptions", "bank": "C6",
+                "is_subscription": True, "subscription_id": sub_id,
+                "notes": None, "import_id": None, "raw_line": None,
+            }])
+            check("a subscription already charged in the statement is not added twice",
+                  reporting.bill_total("C6", "2027-01") == 10999,
+                  str(reporting.bill_total("C6", "2027-01")))
+            db.create_subscription("UOL C6", 2000, "C6")
+            check("an uncovered subscription joins the main card bill",
+                  reporting.bill_total("C6", "2027-01") == 12999,
+                  str(reporting.bill_total("C6", "2027-01")))
+
+            db.insert_transactions([{
+                "occurred_on": date.today().isoformat(), "occurred_time": None,
+                "merchant": "Teste Itau Jan", "amount_cents": 1234,
+                "currency": "BRL", "category": "Other", "bank": "Itaú",
+                "is_subscription": False, "subscription_id": None,
+                "notes": None, "import_id": None, "raw_line": None,
+            }])
+            spending = main.dashboard(make_request("/"))
+            spending_body = spending.body.decode("utf-8")
+            head, _, tail = spending_body.partition("other-card-box")
+            check("Itaú rows move to an expandable box on the building bill",
+                  "Teste Itau Jan" in tail and "Teste Itau Jan" not in head
+                  and "Ver lançamentos de Itaú" in tail)
+            summary = main.summary_page(make_request("/summary"))
+            summary_text = summary.body.decode("utf-8")
+            check("Summary shows C6 as the main card with its subscriptions",
+                  "Fatura C6" in summary_text and "Fatura Itaú" not in summary_text
+                  and "em assinaturas" in summary_text)
     finally:
         ingest.ocr.run_ocr = old_ocr
         config.DB_PATH, config.UPLOAD_DIR = old_db, old_uploads

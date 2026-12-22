@@ -282,7 +282,7 @@ function updateTally() {
     document.getElementById('submit-button').textContent =
         (checked.length || subscriptions.length) ? 'Confirmar e salvar as cobranças selecionadas'
                        : ({{ 'true' if statement_total_cents is not none else 'false' }}
-                             ? 'Salvar total da fatura' : 'Nada selecionado'));
+                             ? 'Salvar total da fatura' : 'Nada selecionado');
 }
 
 document.addEventListener('change', function (event) {

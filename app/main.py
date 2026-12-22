@@ -1449,8 +1449,6 @@ def subscriptions_page(request: Request):
         request, "subscriptions.html",
         subscriptions=shown,
         subscription_choices=rows,
-        linked_charges={int(r["id"]): db.linked_subscription_charges(int(r["id"]))
-                        for r in shown},
         unlinked_charges=db.unlinked_subscription_charges(),
         totals=commitments.subscription_totals(shown),
         overall=commitments.subscription_totals(rows),

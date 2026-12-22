@@ -78,11 +78,7 @@
     <tbody>
     {% for s in subscriptions %}
         <tr>
-            <td>{{ s.description }}
-                {% for charge in linked_charges[s.id] %}
-                <div class="hint">Cobrança vinculada: {{ charge.occurred_on }} · {{ charge.merchant }} · {{ money(charge.amount_cents, charge.currency) }}</div>
-                {% endfor %}
-            </td>
+            <td>{{ s.description }}</td>
             <td class="num">{{ money(s.monthly_cents, s.currency) }}</td>
             <td class="num muted">{{ money(s.monthly_cents * 12, s.currency) }}</td>
             <td>{{ s.bank }}</td>

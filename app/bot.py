@@ -293,7 +293,9 @@ class IngestBot:
         if message.get("photo"):
             largest = max(message["photo"], key=lambda p: p.get("width", 0)
                           * p.get("height", 0))
-            return largest.get("file_id", ""), "foto.jpg"
+            stamp = datetime.fromtimestamp(
+                message.get("date", time.time())).strftime("%Y-%m-%d_%H-%M-%S")
+            return largest.get("file_id", ""), f"foto_{stamp}.jpg"
         document = message.get("document") or {}
         name = document.get("file_name") or "arquivo"
         suffix = Path(name).suffix.lower()
@@ -315,6 +317,7 @@ class IngestBot:
         self.client.send(f"Processando {len(entries)} imagem(ns)…")
         items = []
         failures = []
+        used_names: dict[str, int] = {}
         for file_id, name in entries:
             try:
                 payload, suffix = self.client.download(file_id)
@@ -326,6 +329,13 @@ class IngestBot:
                 continue
             if not Path(name).suffix:
                 name = f"{name}{suffix}"
+            if name in used_names:
+                used_names[name] += 1
+                stem, dot, extension = name.rpartition(".")
+                name = (f"{stem}_{used_names[name]}.{extension}" if dot
+                        else f"{name}_{used_names[name]}")
+            else:
+                used_names[name] = 1
             items.append({"filename": name, "original_name": name,
                           "payload": payload})
 

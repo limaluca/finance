@@ -12,20 +12,21 @@ aprove as que quiser.</p>
 <table class="grid">
     <thead>
         <tr><th>Quando</th><th>Arquivos</th><th class="num">Linhas</th>
-            <th>Fatura aberta</th><th></th></tr>
+            <th></th></tr>
     </thead>
     <tbody>
     {% for batch in pending %}
         <tr>
             <td>{{ batch.created_at.replace('T', ' ')[:16] }}</td>
-            <td>{{ batch.files | join(', ') }}<br>{% if batch.card %}<span class="hint">{{ batch.card }}</span>{% else %}<span class="badge warn">escolha o cartão</span>{% endif %}</td>
+            <td>{% for f in batch.files %}{{ f }}<br>{% endfor %}{% if batch.card %}<span class="hint">{{ batch.card }}</span>{% else %}<span class="badge warn">escolha o cartão</span>{% endif %}</td>
             <td class="num">{{ batch.rows }}</td>
-            <td>{% if batch.statement_total_cents is not none %}{{ batch.statement_bank }} · {{ month_title(batch.statement_month) }} · {{ money(batch.statement_total_cents) }}{% endif %}</td>
             <td class="num">
-                <a class="action-button" href="/confirm/{{ batch.batch_id }}"><b>revisar e aprovar</b></a>
-                <form method="post" action="/imports/batch/{{ batch.batch_id }}/discard" style="display:inline"
+                <form method="get" action="/confirm/{{ batch.batch_id }}" style="display:inline-block; margin:0 4px 0 0">
+                    <button type="submit" class="action-button"><b>revisar e aprovar</b></button>
+                </form>
+                <form method="post" action="/imports/batch/{{ batch.batch_id }}/discard" style="display:inline-block; margin:0"
                       onsubmit="return confirm('Descartar este lote? Nada será salvo.')">
-                    <button type="submit" class="link">descartar</button>
+                    <button type="submit" class="action-button">descartar</button>
                 </form>
             </td>
         </tr>
@@ -45,7 +46,7 @@ Excluir uma importação também exclui os lançamentos que vieram dela.</p>
     <thead>
         <tr>
             <th>#</th><th>Quando</th><th>Arquivo</th><th>Motor</th>
-            <th>Situação</th><th class="num">Linhas salvas</th><th>Fatura aberta</th><th></th>
+            <th>Situação</th><th class="num">Linhas salvas</th><th></th>
         </tr>
     </thead>
     <tbody>
@@ -57,7 +58,6 @@ Excluir uma importação também exclui os lançamentos que vieram dela.</p>
             <td>{{ imp.engine }}</td>
             <td>{{ imp.status | status }}</td>
             <td class="num">{{ imp.tx_count }}</td>
-            <td>{% if imp.statement_total_cents is not none %}{{ imp.statement_bank }} · {{ month_title(imp.statement_month) }} · {{ money(imp.statement_total_cents) }}{% endif %}</td>
             <td class="num">
                 <a href="/review/{{ imp.id }}">revisar</a>
                 <a href="/imports/{{ imp.id }}/image" target="_blank">imagem</a>

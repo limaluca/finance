@@ -6,6 +6,7 @@ network. Run with `tools/check_bot.py` (also part of `finance check`).
 
 import json
 import json
+import re
 import sys
 import tempfile
 from datetime import date
@@ -52,12 +53,14 @@ class FakeIngest:
     def __init__(self):
         self.ingested = []
         self.batch_ids = []
+        self.item_names = []
         self.saved = []
         self.discarded = []
 
     def ingest_images(self, items, engine=None, reference=None,
                       batch_id=None, card=None):
         self.ingested.append((len(items), reference))
+        self.item_names.append([item["original_name"] for item in items])
         self.batch_ids.append(batch_id)
         return {"batch_id": batch_id or "batch1", "failures": [], "rows": 2,
                 "imports": 1}
@@ -297,6 +300,11 @@ def run() -> int:
 
             machine.handle(_photo_update())
             check("a photo is downloaded", client.downloaded == ["big"])
+            check("photo files carry a timestamped name",
+                  len(fake.item_names) == 1
+                  and re.fullmatch(r"foto_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.jpg",
+                                   fake.item_names[-1][0]) is not None,
+                  str(fake.item_names))
             check("processing is acknowledged",
                   client.sent and "Processando" in client.sent[0][0])
             check("no inline buttons are sent",
@@ -335,6 +343,10 @@ def run() -> int:
             check("album becomes one batch",
                   fake.ingested == [(2, date.fromtimestamp(1796600000))],
                   str(fake.ingested))
+            check("album files in the same second get distinct names",
+                  len(set(fake.item_names[-1])) == 2
+                  and all(name.startswith("foto_") for name in fake.item_names[-1]),
+                  str(fake.item_names[-1]))
             check("album sends one confirmation",
                   sum("Processando" in text for text, _ in client.sent) == 1)
 
@@ -384,9 +396,14 @@ def run() -> int:
             check("import history renders the approval queue",
                   page.status_code == 200
                   and "Aguardando aprovação (1)" in body
-                  and 'href="/confirm/waiting1"' in body)
+                  and 'action="/confirm/waiting1"' in body)
             check("import history explains the Telegram path",
                   "chegam aqui como" in body)
+            check("import history hides the old Fatura aberta column",
+                  "Fatura aberta" not in body)
+            check("review and discard are both buttons",
+                  '<button type="submit" class="action-button"><b>revisar e aprovar</b></button>' in body
+                  and '<button type="submit" class="action-button">descartar</button>' in body)
 
             # --- C6 installment charge links to a plan -------------------
             def add_installment_batch(batch_id, occurred_on, number, merchant):

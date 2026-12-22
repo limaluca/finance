@@ -18,7 +18,19 @@ UPLOAD_TEMPLATES_SETTING = "enabled_upload_templates"
 UPLOAD_TEMPLATES = {
     "itau": "Fatura do cartão Itaú",
     "inter": "Capturas do Inter (notificações e lista de fatura)",
+    "c6": "Fatura do cartão C6",
     "wallet": "Lista de transações da Carteira da Apple",
+}
+DEFAULT_TEMPLATES = {"itau", "inter", "c6"}
+
+# A reader that only matches one bank's layout can set the card with confidence.
+# Wallet and generic readers can read any card, so they leave the card to review.
+CONFIDENT_BANKS = {
+    "itau": "Itaú",
+    "itau-timeline": "Itaú",
+    "c6": "C6",
+    "statement": "Inter",
+    "notification": "Inter",
 }
 ALLOWED_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".heic", ".heif"}
 
@@ -27,12 +39,24 @@ def enabled_upload_templates() -> set[str]:
     """Which screenshot readers the user enabled in Settings."""
     stored = db.get_setting(UPLOAD_TEMPLATES_SETTING)
     if stored is None:
-        return {"itau"}
+        return set(DEFAULT_TEMPLATES)
     try:
         values = json.loads(stored)
     except (TypeError, json.JSONDecodeError):
-        return {"itau"}
+        return set(DEFAULT_TEMPLATES)
     return {value for value in values if value in UPLOAD_TEMPLATES}
+
+
+def _detected_bank(parsed: list) -> str | None:
+    """The card a layout-specific reader proves, or None when it is not sure."""
+    formats = {tx.source_format for tx in parsed}
+    if not formats:
+        return None
+    banks = {CONFIDENT_BANKS.get(fmt) for fmt in formats}
+    if len(banks) != 1 or None in banks:
+        return None
+    bank = banks.pop()
+    return bank if bank in db.card_banks() else None
 
 
 def ingest_images(items: list[dict], engine: str | None = None,
@@ -96,8 +120,6 @@ def ingest_images(items: list[dict], engine: str | None = None,
 
         for tx in parsed:
             tx.source_image = name
-            if card:
-                tx.bank = card
         pending.append({
             "filename": stored_name,
             "original_name": name,
@@ -109,7 +131,19 @@ def ingest_images(items: list[dict], engine: str | None = None,
         })
 
     if not pending:
-        return {"batch_id": None, "failures": failures, "rows": 0, "imports": 0}
+        return {"batch_id": None, "failures": failures, "rows": 0, "imports": 0,
+                "card": None}
+
+    # The chosen card wins. Without one, trust a layout that belongs to a single
+    # bank (Itaú, C6, Inter); otherwise leave it blank for review to ask.
+    chosen_card = card if card in db.card_banks() else None
+    if chosen_card is None:
+        parsed_rows = [tx for item in pending for tx in item["parsed"]]
+        chosen_card = _detected_bank(parsed_rows)
+    if chosen_card:
+        for item in pending:
+            for tx in item["parsed"]:
+                tx.bank = chosen_card
 
     # Resolve uncertain dates using the same purchase in a neighbouring screen.
     parsing.reconcile_screenshot_dates([item["parsed"] for item in pending])
@@ -132,10 +166,10 @@ def ingest_images(items: list[dict], engine: str | None = None,
             statement_bank=item["statement_bank"],
             statement_month=item["statement_month"],
             statement_total_cents=item["statement_total_cents"],
-            card_bank=card,
+            card_bank=chosen_card,
         )
     return {"batch_id": batch_id, "failures": failures, "rows": total_rows,
-            "imports": len(pending)}
+            "imports": len(pending), "card": chosen_card}
 
 
 def batch_rows(batch_id: str) -> list[dict]:

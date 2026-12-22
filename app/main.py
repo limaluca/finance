@@ -653,9 +653,9 @@ async def upload(request: Request):
     if not uploads:
         return _redirect("/upload", error="Escolha pelo menos uma captura.")
 
-    card = (form.get("card") or "").strip()
-    if card not in db.card_banks():
-        return _redirect("/upload", error="Escolha o cartão de onde vieram as capturas.")
+    card = (form.get("card") or "").strip() or None
+    if card and card not in db.card_banks():
+        return _redirect("/upload", error="Escolha um cartão da lista ou deixe detectar.")
     engine = (form.get("engine") or "auto").strip()
     taken_on = parsing.parse_date_input(form.get("taken_on") or "")
     reference = date.fromisoformat(taken_on) if taken_on else None

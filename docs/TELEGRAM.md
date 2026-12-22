@@ -52,6 +52,9 @@ Notes:
 
 - For the sharpest OCR, send the screenshot as a **file** (paperclip → File),
   not as a photo; Telegram compresses photos.
+- **Card detection:** an Itaú, C6 or Inter layout sets the card on the batch
+  automatically (the reply shows `Cartão detectado: C6`). A Wallet or generic
+  screenshot has no bank in it, so the approval page asks you to choose the card.
 - Albums become one batch with one review link.
 - Preview rows are marked `+` new, `=` already saved, `~` OCR-variant. In the
   approval screen, `=` rows are locked and `~` rows start unchecked, so you only

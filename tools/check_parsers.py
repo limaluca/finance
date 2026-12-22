@@ -195,6 +195,9 @@ R$ 7,50
 Apple pay
 M V F De Araujo Otico
 R$ 500,00 em 3x
+Apple pay
+Uber Uber * Pending Negada
+R$ 11,90
 Ontem, 6 de dezembro
 Apple pay
 Uber Uber *trip Help.u
@@ -221,6 +224,48 @@ R$ 44,00
     failures += 0 if ok else 1
     print(f"  grouped dates, installments, canceled rows  "
           f"{'ok' if ok else f'FAILED: {timeline_got!r}'}")
+
+    print("\nC6 Transações template")
+    c6_sample = """\
+Transações
+Fatura Atual Últimas 3 faturas Compras
+Fatura de setembro Aberta
+13/09
+IFD*ESPETIN DE RUA
+PRI
+R$ 34,49
+Cartão final 6925
+12/09
+99
+R$ 13,40
+Cartão final 6925
+12/09
+PAGUE MENOS 1442
+R$ 115,99
+Cartão final 6925
+12/09
+99 Negada
+R$ 10,20
+Cartão final 6925
+12/09
+Inclusão de Pagamento
+R$ 54,63
+Cartão final 1139
+"""
+    c6_rows = parse_screenshot(
+        as_boxes(c6_sample), reference_date=date(2026, 9, 16),
+        today=date(2026, 9, 16), enabled_templates={"c6"})
+    c6_got = [(t.occurred_on, t.merchant, t.amount_cents, t.source_format, t.bank)
+              for t in c6_rows]
+    c6_expected = [
+        ("2026-09-13", "iFood", 3449, "c6", "C6"),
+        ("2026-09-12", "99", 1340, "c6", "C6"),
+        ("2026-09-12", "PAGUE MENOS 1442", 11599, "c6", "C6"),
+    ]
+    ok = c6_got == c6_expected
+    failures += 0 if ok else 1
+    print(f"  C6 layout, extra merchant line, skips declined/payment  "
+          f"{'ok' if ok else f'FAILED: {c6_got!r}'}")
 
     print("\nItaú refunds/estornos")
     refund_sample = """\

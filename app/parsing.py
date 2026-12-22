@@ -503,7 +503,8 @@ def parse_screenshot(boxes: list[TextBox], reference_date: date | None = None,
     `reference_date` is the day the screenshot was taken, which the Wallet and
     notification parsers need to turn "Sun" or "4 hours ago" into a real date.
     """
-    from . import itau_parser, notification_parser, statement_parser, wallet_parser
+    from . import (c6_parser, itau_parser, notification_parser, statement_parser,
+                   wallet_parser)
     from .categorize import categorize
     from .merchants import canonical
 
@@ -525,6 +526,11 @@ def parse_screenshot(boxes: list[TextBox], reference_date: date | None = None,
         transactions = itau_parser.parse(
             lines, reference_date=reference, default_currency=default_currency)
         source = "itau" if transactions else ""
+
+    if not transactions and "c6" in enabled and c6_parser.looks_like_c6(lines):
+        transactions = c6_parser.parse(
+            lines, reference_date=reference, default_currency=default_currency)
+        source = "c6" if transactions else ""
 
     if not transactions and "wallet" in enabled and wallet_parser.looks_like_wallet(lines, reference):
         transactions = wallet_parser.parse(

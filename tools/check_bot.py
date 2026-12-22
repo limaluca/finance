@@ -38,6 +38,14 @@ TIMELINE = [
     "R$ 10,00",
 ]
 
+# Apple Wallet does not say which card was used, so the card must stay unset.
+WALLET = [
+    "Latest Transactions",
+    "Sesc Turismo R$ 13,51",
+    "São Luís, MA",
+    "4 hours ago",
+]
+
 
 class FakeIngest:
     def __init__(self):
@@ -164,18 +172,50 @@ def run() -> int:
             config.UPLOAD_DIR = Path(temp) / "uploads"
             config.UPLOAD_DIR.mkdir()
             db.init_db()
+            db.add_card_bank("C6", 30, 5)
 
+            ocr_state = {"boxes": _boxes(TIMELINE)}
             ingest.ocr.run_ocr = lambda path, engine=None: OcrResult(
-                engine="fake", boxes=_boxes(TIMELINE))
+                engine="fake", boxes=ocr_state["boxes"])
 
-            unchosen = ingest.ingest_images(
+            auto = ingest.ingest_images(
                 [{"filename": "a.jpg", "original_name": "a.jpg",
                   "payload": b"fake"}], reference=date(2026, 12, 6))
-            refused = ingest.save_batch(unchosen["batch_id"])
+            auto_rows = ingest.batch_rows(auto["batch_id"])
+            check("a bank template sets the card automatically",
+                  auto.get("card") == "Itaú"
+                  and db.batch_card(auto["batch_id"]) == "Itaú"
+                  and all(row["bank"] == "Itaú" for row in auto_rows),
+                  str(auto))
+            ingest.discard_batch(auto["batch_id"])
+
+            from app.parsing import ParsedTransaction
+            c6_sample = ParsedTransaction(
+                merchant="x", amount_cents=100, occurred_on="2026-12-15",
+                source_format="c6")
+            check("the C6 reader maps to the C6 card",
+                  ingest._detected_bank([c6_sample]) == "C6")
+            wallet_sample = ParsedTransaction(
+                merchant="x", amount_cents=100, occurred_on="2026-12-15",
+                source_format="wallet")
+            check("the wallet reader stays ambiguous",
+                  ingest._detected_bank([wallet_sample]) is None)
+
+            ocr_state["boxes"] = _boxes(WALLET)
+            uncertain = ingest.ingest_images(
+                [{"filename": "w.jpg", "original_name": "w.jpg",
+                  "payload": b"fake"}], reference=date(2026, 9, 16))
+            check("an ambiguous template leaves the card for review",
+                  uncertain["batch_id"] is not None and uncertain["rows"] > 0
+                  and uncertain.get("card") is None
+                  and db.batch_card(uncertain["batch_id"]) is None,
+                  str(uncertain))
+            refused = ingest.save_batch(uncertain["batch_id"])
             check("a batch without a card cannot be saved",
                   refused.get("error") == "no_card" and refused["saved"] == 0,
                   str(refused))
-            ingest.discard_batch(unchosen["batch_id"])
+            ingest.discard_batch(uncertain["batch_id"])
+            ocr_state["boxes"] = _boxes(TIMELINE)
 
             first = ingest.ingest_images(
                 [{"filename": "a.jpg", "original_name": "a.jpg",

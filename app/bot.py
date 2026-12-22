@@ -151,7 +151,7 @@ def duplicate_counts(rows: list[dict]) -> dict:
             "new": len(rows) - exact - likely}
 
 
-def format_batch(batch_id: str, image_count: int,
+def format_batch(batch_id: str, image_count: int, card: str | None = None,
                  module=ingest) -> tuple[str, dict]:
     rows = module.batch_rows(batch_id)
     bill = module.batch_bill(batch_id)
@@ -185,7 +185,12 @@ def format_batch(batch_id: str, image_count: int,
         parts.append("<b>Nada novo para aprovar.</b>")
     if bill:
         parts.append(_bill_text(bill))
-    parts.append("Aguardando sua revisão no app → <b>Import history</b>. Escolha o cartão ao revisar.")
+    if card:
+        parts.append(f"Cartão detectado: <b>{html.escape(card)}</b>.")
+        parts.append("Aguardando sua revisão no app → <b>Import history</b>.")
+    else:
+        parts.append("Aguardando sua revisão no app → <b>Import history</b>. "
+                     "Escolha o cartão ao revisar.")
     return "\n".join(parts), counts
 
 
@@ -336,7 +341,7 @@ class IngestBot:
             return
 
         text, _ = format_batch(result["batch_id"], len(items),
-                               module=self.ingest)
+                               card=result.get("card"), module=self.ingest)
         if failures:
             text += "\n\n" + "\n".join(_escape(f) for f in failures)
         self.client.send(text)

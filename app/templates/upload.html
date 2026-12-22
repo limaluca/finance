@@ -33,9 +33,9 @@ Telegram. De qualquer forma, nada é salvo até você aprovar no
     </div>
 
     <div class="form-row" style="margin-top:10px">
-        <label>Cartão de onde vieram
-            <select name="card" required>
-                <option value="">— escolha um cartão —</option>
+        <label>Cartão
+            <select name="card">
+                <option value="">— detectar pelo template —</option>
                 {% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
             </select>
         </label>
@@ -48,7 +48,9 @@ Telegram. De qualquer forma, nada é salvo até você aprovar no
         </label>
         <button type="submit" id="read-button">Ler imagens</button>
     </div>
-    <p class="hint">PNG, JPG, WEBP ou HEIC. Cada imagem leva um ou dois segundos para ler.</p>
+    <p class="hint">PNG, JPG, WEBP ou HEIC. Cada imagem leva um ou dois segundos para ler.
+    Com o cartão em “detectar pelo template”, o app usa o banco do leitor (Itaú, C6 ou Inter);
+    se o leitor não identificar o banco, ele pede para escolher na aprovação.</p>
 </fieldset>
 </form>
 

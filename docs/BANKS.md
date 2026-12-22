@@ -31,12 +31,15 @@ change; the test suite checks 1,600 dates against the old rule.
 
 ## Choosing the card
 
-Nothing is pre-selected. You choose the card for every screenshot upload, for
-every batch waiting for approval, and for every manual purchase.
+A reader that belongs to one bank (Itaú, C6, Inter) sets the card
+automatically. When the reader is not sure (Apple Wallet, generic list), the
+batch stays without a card and the approval page asks you to choose.
 
-- **Upload** (Screenshots page): "Card these are from" is required.
-- **Telegram bot:** the batch arrives with *Choose the card*. The card is set on
-  the approval page before anything can be saved.
+- **Upload** (Screenshots page): Card defaults to *detectar pelo template*;
+  choose a card only to override the reader.
+- **Telegram bot:** Itaú, C6 and Inter screenshots arrive with the detected card
+  shown in the reply ("Cartão detectado"). Ambiguous images arrive with *Escolha
+  o cartão ao revisar*.
 - **Approval page:** "Card for this batch" applies to all rows. Rows can still be
   changed one by one.
 - **Manual entry:** the card is required.

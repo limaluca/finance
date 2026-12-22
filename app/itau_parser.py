@@ -27,7 +27,9 @@ _ITAU_CARD_TITLE = re.compile(r"azul\s+itau\s+gold", re.IGNORECASE)
 _TIME_ONLY = re.compile(r"^\d{1,2}:\d{2}\b")
 _TIMELINE_TITLE = re.compile(r"linha\s+do\s+tempo\s+do\s+cart[aã]o", re.IGNORECASE)
 _APPLE_PAY = re.compile(r"^apple\s*pay$", re.IGNORECASE)
-_CANCELLED = re.compile(r"\bcancelad[ao]s?\b|\bcancelled\b", re.IGNORECASE)
+_CANCELLED = re.compile(
+    r"\b(?:cancelad[ao]s?|cancelled|negad[ao]s?|recusad[ao]s?|declined)\b",
+    re.IGNORECASE)
 # The timeline drops a "Fatura Fechada / R$ 2.173,40 / Vence em 15/12/2026"
 # card between the open bill and the closed one. It is a bill summary, not a
 # purchase, and must never be imported as a transaction.

@@ -9,8 +9,11 @@ máximo uma reserva de férias.
 Abra **Férias** no menu (ou **Gerenciar férias** no card).
 
 - **Nova reserva de férias:** nome (ex.: “Férias 2026”), valor adiantado, início e fim.
-- **Sugestões no período:** todo lançamento sem férias com data dentro do período.
-  Marque os que saíram desse dinheiro e clique em *Adicionar selecionados às férias*.
+- **Escanear gastos do período:** lista todo lançamento sem férias com data dentro
+  do período, inclusive em férias já encerradas. Marque os que saíram desse dinheiro e
+  clique em *Adicionar selecionados às férias*. Cobranças marcadas como **assinatura**
+  ou **parcela** aparecem com selo na lista para você não incluir por engano. Férias
+  em andamento mostram as sugestões automaticamente; encerradas, ao clicar no botão.
 - **Lançamentos nas férias:** o que está atribuído; *remover* desvincula sem excluir o gasto.
 - **Editar reserva** muda nome, valor e datas; **Excluir reserva** apaga a reserva e
   mantém todos os lançamentos (eles só perdem o vínculo).

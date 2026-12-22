@@ -52,6 +52,14 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
         <p class="hint" style="color:#800000"><b>Limite excedido em {{ money(-v.remaining_cents) }}.</b></p>
         {% endif %}
 
+        <p>
+            <button type="button" class="action-button"
+                    onclick="window.location='/ferias?scan={{ v.id }}#feria-{{ v.id }}'">
+                <b>Escanear gastos do período</b>
+            </button>
+            <span class="hint">lista os lançamentos sem férias entre {{ v.start_date }} e {{ v.end_date }} para você revisar</span>
+        </p>
+
         <details>
             <summary>Editar reserva</summary>
             <form method="post" action="/ferias/{{ v.id }}/edit" class="form-row">
@@ -102,7 +110,9 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
         {% if v.show_suggestions %}
         <h3>Sugestões no período ({{ v.suggestions|length }})</h3>
         {% if v.suggestions %}
-        <p class="hint">Lançamentos sem férias entre {{ v.start_date }} e {{ v.end_date }}.</p>
+        <p class="hint">Lançamentos sem férias entre {{ v.start_date }} e {{ v.end_date }}.
+        Cobranças marcadas como <b>assinatura</b> ou <b>parcela</b> aparecem com selo para
+        você não incluir por engano.</p>
         <form method="post" action="/ferias/{{ v.id }}/assign">
             <table class="grid">
                 <thead>
@@ -114,7 +124,7 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
                     <tr>
                         <td><input type="checkbox" name="tx_ids" value="{{ tx.id }}"></td>
                         <td>{{ tx.occurred_on }}</td>
-                        <td>{{ tx.merchant }}</td>
+                        <td>{{ tx.merchant }}{% if tx.is_subscription %} <span class="badge">assinatura</span>{% endif %}{% if tx.installment_id %} <span class="badge">parcela</span>{% endif %}</td>
                         <td>{{ tx.bank }}</td>
                         <td>{{ tx.category | cat }}</td>
                         <td class="num">{{ money(tx.amount_cents, tx.currency) }}</td>

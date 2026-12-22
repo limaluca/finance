@@ -1630,10 +1630,15 @@ def _verba_form(form) -> tuple[dict | None, str | None]:
 def verbas_page(request: Request):
     today = date.today()
     today_iso = today.isoformat()
+    scan_raw = request.query_params.get("scan") or ""
+    scan_id = int(scan_raw) if scan_raw.isdigit() else None
     verbas = []
     for row in db.list_verbas():
         amount = int(row["amount_cents"])
         spent = int(row["spent_cents"])
+        # Ongoing holidays suggest expenses automatically; ended ones do so when
+        # the user presses "Escanear gastos do período".
+        show = row["end_date"] >= today_iso or row["id"] == scan_id
         verbas.append({
             "id": row["id"],
             "name": row["name"],
@@ -1645,10 +1650,10 @@ def verbas_page(request: Request):
             "active": row["start_date"] <= today_iso <= row["end_date"],
             "ended": row["end_date"] < today_iso,
             "upcoming": row["start_date"] > today_iso,
-            "show_suggestions": row["end_date"] >= today_iso,
+            "scanned": row["id"] == scan_id,
+            "show_suggestions": show,
             "assigned": db.verba_transactions(row["id"]),
-            "suggestions": (db.verba_suggestions(row["id"])
-                            if row["end_date"] >= today_iso else []),
+            "suggestions": db.verba_suggestions(row["id"]) if show else [],
         })
     return _render(request, "ferias.html", verbas=verbas, today=today_iso)
 
@@ -1700,7 +1705,7 @@ async def assign_verba(request: Request, verba_id: int):
     form = await request.form()
     tx_ids = [int(v) for v in form.getlist("tx_ids") if str(v).isdigit()]
     changed = db.assign_to_verba(verba_id, tx_ids)
-    return _redirect(f"/ferias#feria-{verba_id}",
+    return _redirect(f"/ferias?scan={verba_id}#feria-{verba_id}",
                      notice=f"{changed} lançamento(s) adicionado(s) às férias {verba['name']}.")
 
 

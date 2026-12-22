@@ -208,6 +208,33 @@ def run() -> int:
             check("the old /verbas link redirects to /ferias",
                   old.status_code == 303 and old.headers["location"] == "/ferias")
 
+            # --- scanning an ended holiday -----------------------------
+            past_start = (today - timedelta(days=20)).isoformat()
+            past_end = (today - timedelta(days=15)).isoformat()
+            ended_id = db.create_verba("Férias antigas", 20000, past_start, past_end)
+            db.insert_transactions([
+                _tx("Itaú", (today - timedelta(days=17)).isoformat(),
+                    "Hotel antigo", 5000),
+                {**_tx("Itaú", (today - timedelta(days=16)).isoformat(),
+                       "Assinatura antiga", 2000),
+                 "is_subscription": True, "category": "Subscriptions"},
+            ])
+            ended_page = main.verbas_page(_request("/ferias")).body.decode("utf-8")
+            check("ended holiday has an Escanear button",
+                  "Escanear gastos do período" in ended_page)
+            check("ended holiday hides suggestions until scanned",
+                  "Hotel antigo" not in ended_page)
+            scanned = main.verbas_page(_request(
+                "/ferias", query=f"scan={ended_id}")).body.decode("utf-8")
+            check("scanning an ended holiday lists its expenses",
+                  "Hotel antigo" in scanned and "Assinatura antiga" in scanned)
+            check("subscriptions in the scan carry a badge",
+                  '<span class="badge">assinatura</span>' in scanned)
+            db.assign_to_verba(ended_id, [
+                row["id"] for row in db.verba_suggestions(ended_id)
+                if row["merchant"] == "Hotel antigo"])
+            db.delete_verba(ended_id)
+
             deleted = main.remove_verba(natal["id"])
             check("deleting ferias through the page works",
                   deleted.status_code == 303 and db.get_verba(natal["id"]) is None)

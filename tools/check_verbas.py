@@ -61,7 +61,7 @@ def run() -> int:
         suffix = f" ({detail})" if detail and not condition else ""
         print(f"  {name}: {'ok' if condition else 'FAILED'}{suffix}")
 
-    print("\nVerba checks (temporary database)")
+    print("\nFérias checks (temporary database)")
     old_db, old_uploads = config.DB_PATH, config.UPLOAD_DIR
     try:
         with tempfile.TemporaryDirectory(prefix="finance-verbas-") as temp:
@@ -139,12 +139,12 @@ def run() -> int:
                   reporting.verba_cards(date.fromisoformat(before)) == [])
 
             # --- routes -------------------------------------------------
-            page = main.verbas_page(_request("/verbas"))
+            page = main.verbas_page(_request("/ferias"))
             body = page.body.decode("utf-8")
-            check("the verbas page renders", page.status_code == 200
+            check("the ferias page renders", page.status_code == 200
                   and "Férias" in body and "Sugestões no período" in body)
 
-            created = asyncio.run(main.create_verba(_request("/verbas", form={
+            created = asyncio.run(main.create_verba(_request("/ferias", form={
                 "name": "Natal", "amount": "300,00",
                 "start_date": today.isoformat(), "end_date": end})))
             natal = next((v for v in db.list_verbas() if v["name"] == "Natal"), None)
@@ -152,27 +152,27 @@ def run() -> int:
                   created.status_code == 303 and natal is not None
                   and natal["amount_cents"] == 30000)
 
-            bad = asyncio.run(main.create_verba(_request("/verbas", form={
+            bad = asyncio.run(main.create_verba(_request("/ferias", form={
                 "name": "Errada", "amount": "100,00",
                 "start_date": end, "end_date": start})))
             check("an end date before the start is refused",
                   "error=" in bad.headers.get("location", ""))
 
             assigned = asyncio.run(main.assign_verba(
-                _request(f"/verbas/{natal['id']}/assign",
+                _request(f"/ferias/{natal['id']}/assign",
                          form={"tx_ids": [str(txs["Mercado"])]}), natal["id"]))
             check("assigning from the page works",
                   assigned.status_code == 303
                   and db.get_verba(natal["id"])["spent_cents"] == 3000)
 
             removed = asyncio.run(main.remove_from_verba(
-                _request("/verbas/remove", form={"tx_id": str(txs["Mercado"])})))
+                _request("/ferias/remove", form={"tx_id": str(txs["Mercado"])})))
             check("removing a row from the page works",
                   removed.status_code == 303
                   and db.get_verba(natal["id"])["spent_cents"] == 0)
 
             asyncio.run(main.edit_verba(
-                _request(f"/verbas/{natal['id']}/edit", form={
+                _request(f"/ferias/{natal['id']}/edit", form={
                     "name": "Natal 2026", "amount": "450,00",
                     "start_date": today.isoformat(), "end_date": end}), natal["id"]))
             check("editing a verba works",
@@ -185,21 +185,24 @@ def run() -> int:
             summary = main.summary_page(_request(
                 "/summary", query=f"month={today.strftime('%Y-%m')}"))
             summary_body = summary.body.decode("utf-8")
-            check("Summary shows the verba card",
-                  summary_body.count("Verbas") >= 1 and "Férias" in summary_body
-                  and "Gerenciar verba" in summary_body)
+            check("Summary shows the ferias card",
+                  summary_body.count("Férias") >= 1 and "Férias" in summary_body
+                  and "Gerenciar férias" in summary_body)
             spending = main.dashboard(_request("/"))
-            check("Spending shows the verba card",
+            check("Spending shows the ferias card",
                   "Férias" in spending.body.decode("utf-8")
-                  and "Gerenciar verba" in spending.body.decode("utf-8"))
+                  and "Gerenciar férias" in spending.body.decode("utf-8"))
+            old = main.old_verbas_redirect()
+            check("the old /verbas link redirects to /ferias",
+                  old.status_code == 303 and old.headers["location"] == "/ferias")
 
             deleted = main.remove_verba(natal["id"])
-            check("deleting a verba through the page works",
+            check("deleting ferias through the page works",
                   deleted.status_code == 303 and db.get_verba(natal["id"]) is None)
     finally:
         config.DB_PATH, config.UPLOAD_DIR = old_db, old_uploads
 
-    print(f"\nVerba checks: {checks - failures}/{checks} passed")
+    print(f"\nFérias checks: {checks - failures}/{checks} passed")
     return failures
 
 

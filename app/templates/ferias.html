@@ -1,28 +1,28 @@
 {% extends "base.html" %}
 {% import "_bars.html" as bars %}
-{% block title %}Verbas{% endblock %}
-{% block window %}Verbas{% endblock %}
+{% block title %}Férias{% endblock %}
+{% block window %}Férias{% endblock %}
 
 {% block content %}
-<h1>Verbas</h1>
-<p class="hint">Uma verba é um valor com limite e um período (ex.: verba de férias da empresa).
-Os lançamentos entram nela quando você marca as sugestões do período ou escolhe a verba
-ao editar um lançamento. Um lançamento pertence a no máximo uma verba.</p>
+<h1>Férias</h1>
+<p class="hint">Aqui você controla o valor das férias que o empregador adianta antes dos dias de descanso
+(férias + 1/3), separado do salário. Defina o <b>valor adiantado</b> e o período, e marque os gastos
+que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de férias.</p>
 
 <fieldset>
-    <legend>Nova verba</legend>
-    <form method="post" action="/verbas" class="form-row">
-        <label>Nome <input type="text" name="name" size="20" placeholder="ex.: Férias" required></label>
-        <label>Valor <input type="text" name="amount" size="10" placeholder="2.000,00" required></label>
+    <legend>Nova reserva de férias</legend>
+    <form method="post" action="/ferias" class="form-row">
+        <label>Nome <input type="text" name="name" size="20" placeholder="ex.: Férias 2026" required></label>
+        <label>Valor adiantado <input type="text" name="amount" size="10" placeholder="2.000,00" required></label>
         <label>Início <input type="date" name="start_date" value="{{ today }}" required></label>
         <label>Fim <input type="date" name="end_date" value="{{ today }}" required></label>
-        <button type="submit">Criar verba</button>
+        <button type="submit">Criar férias</button>
     </form>
 </fieldset>
 
 {% if verbas %}
     {% for v in verbas %}
-    <section id="verba-{{ v.id }}">
+    <section id="feria-{{ v.id }}">
     <fieldset>
         <legend>
             {{ v.name }}
@@ -34,7 +34,12 @@ ao editar um lançamento. Um lançamento pertence a no máximo uma verba.</p>
             <div class="card big">
                 <span class="label">Restante</span>
                 <span class="value {{ 'overview-negative' if v.remaining_cents < 0 }}">{{ money(v.remaining_cents) }}</span>
-                <span class="label">de {{ money(v.amount_cents) }} &middot; {{ v.start_date }} &ndash; {{ v.end_date }}</span>
+                <span class="label">de {{ money(v.amount_cents) }} adiantado &middot; {{ v.start_date }} &ndash; {{ v.end_date }}</span>
+            </div>
+            <div class="card">
+                <span class="label">Valor adiantado</span>
+                <span class="value">{{ money(v.amount_cents) }}</span>
+                <span class="label">{{ v.start_date }} &ndash; {{ v.end_date }}</span>
             </div>
             <div class="card">
                 <span class="label">Gasto</span>
@@ -48,23 +53,23 @@ ao editar um lançamento. Um lançamento pertence a no máximo uma verba.</p>
         {% endif %}
 
         <details>
-            <summary>Editar verba</summary>
-            <form method="post" action="/verbas/{{ v.id }}/edit" class="form-row">
+            <summary>Editar reserva</summary>
+            <form method="post" action="/ferias/{{ v.id }}/edit" class="form-row">
                 <label>Nome <input type="text" name="name" size="20" value="{{ v.name }}" required></label>
-                <label>Valor <input type="text" name="amount" size="10"
+                <label>Valor adiantado <input type="text" name="amount" size="10"
                        value="{{ '%.2f' | format(v.amount_cents / 100) }}" required></label>
                 <label>Início <input type="date" name="start_date" value="{{ v.start_date }}" required></label>
                 <label>Fim <input type="date" name="end_date" value="{{ v.end_date }}" required></label>
                 <button type="submit">Salvar alterações</button>
             </form>
-            <form method="post" action="/verbas/{{ v.id }}/delete"
-                  onsubmit="return confirm('Excluir a verba {{ v.name }}? Os lançamentos continuam salvos, só perdem a verba.')">
-                <button type="submit">Excluir verba</button>
+            <form method="post" action="/ferias/{{ v.id }}/delete"
+                  onsubmit="return confirm('Excluir a reserva {{ v.name }}? Os lançamentos continuam salvos, só perdem a reserva.')">
+                <button type="submit">Excluir reserva</button>
                 <span class="hint">Os lançamentos continuam na lista de gastos.</span>
             </form>
         </details>
 
-        <h3>Lançamentos na verba ({{ v.assigned|length }})</h3>
+        <h3>Lançamentos nas férias ({{ v.assigned|length }})</h3>
         {% if v.assigned %}
         <table class="grid">
             <thead>
@@ -80,9 +85,9 @@ ao editar um lançamento. Um lançamento pertence a no máximo uma verba.</p>
                     <td>{{ tx.category | cat }}</td>
                     <td class="num">{{ money(tx.amount_cents, tx.currency) }}</td>
                     <td class="num">
-                        <form method="post" action="/verbas/remove" style="display:inline">
+                        <form method="post" action="/ferias/remove" style="display:inline">
                             <input type="hidden" name="tx_id" value="{{ tx.id }}">
-                            <input type="hidden" name="return_to" value="/verbas#verba-{{ v.id }}">
+                            <input type="hidden" name="return_to" value="/ferias#feria-{{ v.id }}">
                             <button type="submit" class="link">remover</button>
                         </form>
                     </td>
@@ -91,14 +96,14 @@ ao editar um lançamento. Um lançamento pertence a no máximo uma verba.</p>
             </tbody>
         </table>
         {% else %}
-        <p class="muted">Nenhum lançamento na verba ainda. Marque abaixo os que pertencem a ela.</p>
+        <p class="muted">Nenhum lançamento nas férias ainda. Marque abaixo os que saíram desse dinheiro.</p>
         {% endif %}
 
         {% if v.show_suggestions %}
         <h3>Sugestões no período ({{ v.suggestions|length }})</h3>
         {% if v.suggestions %}
-        <p class="hint">Lançamentos sem verba entre {{ v.start_date }} e {{ v.end_date }}.</p>
-        <form method="post" action="/verbas/{{ v.id }}/assign">
+        <p class="hint">Lançamentos sem férias entre {{ v.start_date }} e {{ v.end_date }}.</p>
+        <form method="post" action="/ferias/{{ v.id }}/assign">
             <table class="grid">
                 <thead>
                     <tr><th>Adicionar</th><th>Data</th><th>Estabelecimento</th><th>Cartão</th>
@@ -117,18 +122,18 @@ ao editar um lançamento. Um lançamento pertence a no máximo uma verba.</p>
                 {% endfor %}
                 </tbody>
             </table>
-            <p><button type="submit">Adicionar selecionados à verba</button></p>
+            <p><button type="submit">Adicionar selecionados às férias</button></p>
         </form>
         {% else %}
-        <p class="muted">Nenhum lançamento sem verba dentro do período.</p>
+        <p class="muted">Nenhum lançamento sem férias dentro do período.</p>
         {% endif %}
         {% endif %}
     </fieldset>
     </section>
     {% endfor %}
 {% else %}
-<p class="muted">Nenhuma verba criada ainda. Crie a primeira acima.</p>
+<p class="muted">Nenhuma reserva de férias criada ainda. Crie a primeira acima.</p>
 {% endif %}
 {% endblock %}
 
-{% block status %}{{ verbas|length }} verba(s){% endblock %}
+{% block status %}{{ verbas|length }} reserva(s) de férias{% endblock %}

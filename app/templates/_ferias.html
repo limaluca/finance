@@ -1,7 +1,7 @@
 {% import "_bars.html" as bars %}
 {% if verba_cards %}
 <fieldset class="verba-cards">
-    <legend>Verbas</legend>
+    <legend>Férias</legend>
     {% for v in verba_cards %}
     <div class="card big" style="margin-bottom:8px">
         <span class="label">
@@ -10,13 +10,13 @@
         </span>
         <span class="value {{ 'overview-negative' if v.over }}">{{ money(v.remaining_cents) }}</span>
         <span class="label">
-            restante de {{ money(v.amount_cents) }} &middot; gasto {{ money(v.spent_cents) }}
+            restante de {{ money(v.amount_cents) }} adiantado &middot; gasto {{ money(v.spent_cents) }}
             {% if v.over %} &middot; acima do limite{% else %} &middot; {{ money(v.per_day_cents) }}/dia{% endif %}
         </span>
         <p>{{ bars.amounts(v.spent_cents, v.amount_cents, money(v.spent_cents), money(v.amount_cents), 'wide') }}</p>
-        <p class="hint"><a href="/verbas#verba-{{ v.id }}">Gerenciar verba</a></p>
+        <p class="hint"><a href="/ferias#feria-{{ v.id }}">Gerenciar férias</a></p>
     </div>
     {% endfor %}
-    <p class="hint"><a href="/verbas">Ver todas as verbas</a></p>
+    <p class="hint"><a href="/ferias">Ver todas as férias</a></p>
 </fieldset>
 {% endif %}

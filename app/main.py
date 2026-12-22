@@ -1578,7 +1578,7 @@ def remove_fixed(item_id: int):
 
 
 # --------------------------------------------------------------------------
-# Verbas (allowances with a cap and a date window)
+# Férias (money received in advance, with a cap and a date window)
 # --------------------------------------------------------------------------
 
 
@@ -1588,9 +1588,9 @@ def _verba_form(form) -> tuple[dict | None, str | None]:
     start = parsing.parse_date_input(form.get("start_date") or "")
     end = parsing.parse_date_input(form.get("end_date") or "")
     if not name:
-        return None, "Dê um nome à verba."
+        return None, "Dê um nome às férias."
     if amount_cents is None or amount_cents <= 0:
-        return None, "O valor da verba precisa ser um número positivo."
+        return None, "O valor adiantado precisa ser um número positivo."
     if not start or not end:
         return None, "Informe as datas de início e fim."
     if end < start:
@@ -1599,7 +1599,7 @@ def _verba_form(form) -> tuple[dict | None, str | None]:
             "start_date": start, "end_date": end}, None
 
 
-@app.get("/verbas", response_class=HTMLResponse)
+@app.get("/ferias", response_class=HTMLResponse)
 def verbas_page(request: Request):
     today = date.today()
     today_iso = today.isoformat()
@@ -1623,65 +1623,70 @@ def verbas_page(request: Request):
             "suggestions": (db.verba_suggestions(row["id"])
                             if row["end_date"] >= today_iso else []),
         })
-    return _render(request, "verbas.html", verbas=verbas, today=today_iso)
+    return _render(request, "ferias.html", verbas=verbas, today=today_iso)
 
 
-@app.post("/verbas")
+@app.get("/verbas")
+def old_verbas_redirect():
+    return _redirect("/ferias")
+
+
+@app.post("/ferias")
 async def create_verba(request: Request):
     form = await request.form()
     values, error = _verba_form(form)
     if error:
-        return _redirect("/verbas", error=error)
+        return _redirect("/ferias", error=error)
     verba_id = db.create_verba(**values)
-    return _redirect(f"/verbas#verba-{verba_id}",
-                     notice=f"Verba {values['name']} criada.")
+    return _redirect(f"/ferias#feria-{verba_id}",
+                     notice=f"Reserva de férias criada: {values['name']}.")
 
 
-@app.post("/verbas/{verba_id}/edit")
+@app.post("/ferias/{verba_id}/edit")
 async def edit_verba(request: Request, verba_id: int):
     if db.get_verba(verba_id) is None:
-        return _redirect("/verbas", error="Essa verba não existe mais.")
+        return _redirect("/ferias", error="Essa reserva de férias não existe mais.")
     form = await request.form()
     values, error = _verba_form(form)
     if error:
-        return _redirect(f"/verbas#verba-{verba_id}", error=error)
+        return _redirect(f"/ferias#feria-{verba_id}", error=error)
     db.update_verba(verba_id, **values)
-    return _redirect(f"/verbas#verba-{verba_id}",
-                     notice=f"Verba {values['name']} atualizada.")
+    return _redirect(f"/ferias#feria-{verba_id}",
+                     notice=f"Reserva de férias atualizada: {values['name']}.")
 
 
-@app.post("/verbas/{verba_id}/delete")
+@app.post("/ferias/{verba_id}/delete")
 def remove_verba(verba_id: int):
     verba = db.get_verba(verba_id)
     if verba is None:
-        return _redirect("/verbas", error="Essa verba não existe mais.")
+        return _redirect("/ferias", error="Essa reserva de férias não existe mais.")
     db.delete_verba(verba_id)
-    return _redirect("/verbas",
-                     notice=f"Verba {verba['name']} excluída; os lançamentos continuam.")
+    return _redirect("/ferias",
+                     notice=f"Reserva {verba['name']} excluída; os lançamentos continuam.")
 
 
-@app.post("/verbas/{verba_id}/assign")
+@app.post("/ferias/{verba_id}/assign")
 async def assign_verba(request: Request, verba_id: int):
     verba = db.get_verba(verba_id)
     if verba is None:
-        return _redirect("/verbas", error="Essa verba não existe mais.")
+        return _redirect("/ferias", error="Essa reserva de férias não existe mais.")
     form = await request.form()
     tx_ids = [int(v) for v in form.getlist("tx_ids") if str(v).isdigit()]
     changed = db.assign_to_verba(verba_id, tx_ids)
-    return _redirect(f"/verbas#verba-{verba_id}",
-                     notice=f"{changed} lançamento(s) adicionado(s) à verba {verba['name']}.")
+    return _redirect(f"/ferias#feria-{verba_id}",
+                     notice=f"{changed} lançamento(s) adicionado(s) às férias {verba['name']}.")
 
 
-@app.post("/verbas/remove")
+@app.post("/ferias/remove")
 async def remove_from_verba(request: Request):
     form = await request.form()
     tx_id = (form.get("tx_id") or "").strip()
-    back = (form.get("return_to") or "/verbas").strip()
+    back = (form.get("return_to") or "/ferias").strip()
     if not back.startswith("/"):
-        back = "/verbas"
+        back = "/ferias"
     if tx_id.isdigit():
         db.remove_from_verba(int(tx_id))
-    return _redirect(back, notice="Lançamento removido da verba.")
+    return _redirect(back, notice="Lançamento removido das férias.")
 
 
 # --------------------------------------------------------------------------

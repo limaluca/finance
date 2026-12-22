@@ -271,6 +271,7 @@ def dashboard(request: Request):
                                         search=search, sort=sort,
                                         direction=direction, bank=bank,
                                         verba_id=selected_verba)
+    all_filtered_transactions = transactions
     # On the building bill, the main card's expenses stay in the list and the
     # other cards are folded into an expandable box at the bottom.
     other_transactions: list = []
@@ -315,6 +316,8 @@ def dashboard(request: Request):
     category_totals = [dict(category=name, **values)
                        for name, values in grouped_totals.items()]
     category_totals.sort(key=lambda row: row["total"], reverse=True)
+    verba_totals = reporting.verba_statement_totals(
+        all_filtered_transactions, verba_names)
     recurring_other_count = _recurring_other_vendors(building)
 
     return _render(
@@ -331,6 +334,7 @@ def dashboard(request: Request):
         more_url=_at_depth(shown + PAGE_SIZE),
         all_url=_at_depth(len(transactions)),
         totals=category_totals,
+        verba_totals=verba_totals,
         statements=sorted(set(statement.available_statements())
                           | {calendar_month, building}
                           | {statement.current_statement(today, bank=card)

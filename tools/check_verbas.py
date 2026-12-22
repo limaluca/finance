@@ -121,6 +121,15 @@ def run() -> int:
             db.assign_to_verba(verba_id, [txs["Estorno hotel"]])
             check("a refund assigned to the verba reduces the spent amount",
                   db.get_verba(verba_id)["spent_cents"] == 10500)
+            bill_body = main.dashboard(_request("/")).body.decode("utf-8")
+            check("Spending totals the Férias rows on a bill that has them",
+                  "Férias nesta fatura:" in bill_body
+                  and "R$ 105,00" in bill_body
+                  and "3 lançamento(s) marcado(s)" in bill_body)
+            empty_body = main.dashboard(_request(
+                "/", query="statement=2026-12")).body.decode("utf-8")
+            check("Spending hides the Férias total when the bill has none",
+                  "Férias nesta fatura:" not in empty_body)
 
             other_id = db.create_verba("Casa", 30000, start, end)
             other_suggestions = {r["merchant"] for r in db.verba_suggestions(other_id)}

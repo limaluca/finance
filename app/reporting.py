@@ -300,6 +300,35 @@ def bill_reminders(today: date | None = None) -> list[dict]:
 # Verbas (allowances)
 # --------------------------------------------------------------------------
 
+def verba_statement_totals(transactions, verba_names: dict[int, str]) -> dict:
+    """How much of the selected bill is labelled with each Férias.
+
+    Uses the same non-installment rows as the Spending total and category
+    table, so the amount is a subset of the bill and a linked installment plan
+    is never counted twice. Returns zero rows when there is no holiday spending.
+    """
+    grouped: dict[int, dict] = {}
+    for tx in transactions:
+        if not tx["verba_id"] or tx["installment_id"]:
+            continue
+        verba_id = int(tx["verba_id"])
+        entry = grouped.setdefault(verba_id, {
+            "id": verba_id,
+            "name": verba_names.get(verba_id, "Férias"),
+            "n": 0,
+            "total_cents": 0,
+        })
+        entry["n"] += 1
+        entry["total_cents"] += int(tx["amount_cents"])
+    rows = sorted(grouped.values(),
+                  key=lambda row: (-row["total_cents"], row["name"].casefold()))
+    return {
+        "rows": rows,
+        "count": sum(row["n"] for row in rows),
+        "total_cents": sum(row["total_cents"] for row in rows),
+    }
+
+
 def verba_cards(today: date | None = None) -> list[dict]:
     """Active verbas for the card on Summary and Spending: today inside the dates."""
     today = today or date.today()

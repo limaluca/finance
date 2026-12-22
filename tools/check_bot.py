@@ -490,6 +490,28 @@ def run() -> int:
             check("Summary shows C6 as the main card with its subscriptions",
                   "Fatura C6" in summary_text and "Fatura Itaú" not in summary_text
                   and "em assinaturas" in summary_text)
+
+            # Férias totals on the building bill include the folded Itaú rows.
+            db.insert_transactions([{
+                "occurred_on": "2026-12-17", "occurred_time": None,
+                "merchant": "Hotel C6", "amount_cents": 8000,
+                "currency": "BRL", "category": "Other", "bank": "C6",
+                "is_subscription": False, "subscription_id": None,
+                "notes": None, "import_id": None, "raw_line": None,
+            }])
+            c6_hotel = next(r for r in db.list_transactions(bank="C6")
+                            if r["merchant"] == "Hotel C6")
+            itau_jan = next(r for r in db.list_transactions(bank="Itaú")
+                            if r["merchant"] == "Teste Itau Jan")
+            feria_id = db.create_verba("Férias teste", 50000,
+                                       "2026-12-13", "2026-12-20")
+            db.assign_to_verba(feria_id, [c6_hotel["id"], itau_jan["id"]])
+            feria_body = main.dashboard(make_request("/")).body.decode("utf-8")
+            check("building bill Férias total includes folded other-card rows",
+                  "Férias nesta fatura:" in feria_body
+                  and "R$ 92,34" in feria_body
+                  and "2 lançamento(s) marcado(s)" in feria_body,
+                  feria_body[feria_body.find("Férias nesta fatura:"):][:200])
     finally:
         ingest.ocr.run_ocr = old_ocr
         config.DB_PATH, config.UPLOAD_DIR = old_db, old_uploads

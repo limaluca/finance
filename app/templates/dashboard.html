@@ -165,6 +165,28 @@
     </tbody>
 </table>
 {% endif %}
+{% if verba_totals.rows %}
+<details class="fieldset-toggle" open>
+    <summary>Férias nesta fatura: <b>{{ money(verba_totals.total_cents) }}</b>
+        &middot; {{ verba_totals.count }} lançamento(s) marcado(s)</summary>
+    <table class="grid">
+        <thead>
+            <tr><th>Férias</th><th class="num">Itens</th><th class="num">Total</th></tr>
+        </thead>
+        <tbody>
+        {% for row in verba_totals.rows %}
+            <tr>
+                <td><a href="/?statement={{ selected_statement }}&amp;ferias={{ row.id }}">{{ row.name }}</a></td>
+                <td class="num">{{ row.n }}</td>
+                <td class="num">{{ money(row.total_cents) }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    <p class="hint">Esses lançamentos continuam contando como despesas normais nas
+    categorias e totais. Clique no nome para filtrar a lista.</p>
+</details>
+{% endif %}
 {% if recurring_other_count %}
 <p><a class="action-button" href="/recurring-categories?month={{ building_statement }}">
     Categorizar compras recorrentes em “Outros” ({{ recurring_other_count }} estabelecimento(s))

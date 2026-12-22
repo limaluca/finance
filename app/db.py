@@ -133,6 +133,17 @@ CREATE TABLE IF NOT EXISTS banks (
     created_at  TEXT NOT NULL
 );
 
+-- A pot of money with a limit and a date window: a holiday allowance, a
+-- project fund. Expenses are assigned to it one by one.
+CREATE TABLE IF NOT EXISTS verbas (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    name         TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    start_date   TEXT NOT NULL,
+    end_date     TEXT NOT NULL,
+    created_at   TEXT NOT NULL
+);
+
 -- A card bill marked as paid for its statement month.
 CREATE TABLE IF NOT EXISTS bill_payments (
     bank         TEXT NOT NULL COLLATE NOCASE,
@@ -178,6 +189,7 @@ _ADDED_COLUMNS = [
     ("transactions", "bank", "TEXT NOT NULL DEFAULT 'Inter'"),
     # The card a screenshot batch was read for, chosen before it is approved.
     ("imports", "card_bank", "TEXT"),
+    ("transactions", "verba_id", "INTEGER REFERENCES verbas(id) ON DELETE SET NULL"),
     ("transactions", "is_subscription", "INTEGER NOT NULL DEFAULT 0"),
     ("transactions", "subscription_id", "INTEGER REFERENCES subscriptions(id) ON DELETE SET NULL"),
     ("imports", "batch_id", "TEXT"),
@@ -472,7 +484,8 @@ def get_transaction(tx_id: int) -> sqlite3.Row | None:
 
 def update_transaction(tx_id: int, **fields) -> None:
     allowed = {"occurred_on", "occurred_time", "merchant", "amount_cents",
-               "category", "notes", "currency", "bank", "is_subscription", "subscription_id"}
+               "category", "notes", "currency", "bank", "is_subscription",
+               "subscription_id", "verba_id"}
     sets = {k: v for k, v in fields.items() if k in allowed}
     if not sets:
         return
@@ -1254,3 +1267,85 @@ def batch_card(batch_id: str) -> str | None:
     return row["card_bank"] if row else None
 
 
+
+
+# --- verbas (allowances) ---------------------------------------------------
+
+def list_verbas() -> list[sqlite3.Row]:
+    """Every verba with what has been spent on it so far, newest period first."""
+    with connect() as conn:
+        return conn.execute(
+            "SELECT v.*, COALESCE((SELECT SUM(t.amount_cents) FROM transactions t"
+            " WHERE t.verba_id = v.id), 0) AS spent_cents"
+            " FROM verbas v ORDER BY v.start_date DESC, v.id DESC").fetchall()
+
+
+def get_verba(verba_id: int) -> sqlite3.Row | None:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT v.*, COALESCE((SELECT SUM(t.amount_cents) FROM transactions t"
+            " WHERE t.verba_id = v.id), 0) AS spent_cents"
+            " FROM verbas v WHERE v.id = ?", (verba_id,)).fetchone()
+
+
+def create_verba(name: str, amount_cents: int, start_date: str,
+                 end_date: str) -> int:
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO verbas (name, amount_cents, start_date, end_date, created_at)"
+            " VALUES (?,?,?,?,?)",
+            (name, int(amount_cents), start_date, end_date, now_iso()))
+        return int(cur.lastrowid)
+
+
+def update_verba(verba_id: int, name: str, amount_cents: int,
+                 start_date: str, end_date: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE verbas SET name=?, amount_cents=?, start_date=?, end_date=?"
+            " WHERE id=?", (name, int(amount_cents), start_date, end_date, verba_id))
+
+
+def delete_verba(verba_id: int) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE transactions SET verba_id = NULL WHERE verba_id = ?",
+                     (verba_id,))
+        conn.execute("DELETE FROM verbas WHERE id = ?", (verba_id,))
+
+
+def verba_transactions(verba_id: int) -> list[sqlite3.Row]:
+    with connect() as conn:
+        return conn.execute(
+            "SELECT * FROM transactions WHERE verba_id = ?"
+            " ORDER BY occurred_on DESC, id DESC", (verba_id,)).fetchall()
+
+
+def verba_suggestions(verba_id: int) -> list[sqlite3.Row]:
+    """Unassigned expenses inside the verba's dates, ready to be ticked."""
+    verba = get_verba(verba_id)
+    if verba is None:
+        return []
+    with connect() as conn:
+        return conn.execute(
+            "SELECT * FROM transactions WHERE verba_id IS NULL"
+            " AND occurred_on BETWEEN ? AND ?"
+            " ORDER BY occurred_on DESC, id DESC",
+            (verba["start_date"], verba["end_date"])).fetchall()
+
+
+def assign_to_verba(verba_id: int, tx_ids: list[int]) -> int:
+    """Assigns rows to one verba; a transaction belongs to at most one."""
+    ids = [int(i) for i in tx_ids]
+    if not ids:
+        return 0
+    placeholders = ",".join("?" for _ in ids)
+    with connect() as conn:
+        cur = conn.execute(
+            f"UPDATE transactions SET verba_id = ? WHERE id IN ({placeholders})",
+            [verba_id, *ids])
+        return cur.rowcount
+
+
+def remove_from_verba(tx_id: int) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE transactions SET verba_id = NULL WHERE id = ?", (tx_id,))

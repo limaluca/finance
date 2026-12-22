@@ -343,6 +343,7 @@ def dashboard(request: Request):
         is_building_statement=displayed_statement == building,
         current_calendar_month=calendar_month,
         bill_reminders=reporting.bill_reminders(today),
+        verba_cards=reporting.verba_cards(today),
     )
 
 
@@ -1056,7 +1057,7 @@ def edit_transaction_form(request: Request, tx_id: int):
     if tx["bank"] not in transaction_banks:
         transaction_banks.append(tx["bank"])
     return _render(request, "edit.html", tx=tx, all_categories=_all_categories(),
-                   card_banks=transaction_banks)
+                   card_banks=transaction_banks, verbas=db.list_verbas())
 
 
 @app.post("/transactions/{tx_id}/edit")
@@ -1077,6 +1078,9 @@ async def edit_transaction(request: Request, tx_id: int):
     bank = (form.get("bank") or "Inter").strip()
     if bank not in db.card_banks() and bank != tx["bank"]:
         bank = "Inter"
+    verba_raw = (form.get("verba_id") or "").strip()
+    verba_id = (int(verba_raw) if verba_raw.isdigit()
+                and db.get_verba(int(verba_raw)) is not None else None)
     db.update_transaction(
         tx_id,
         merchant=merchant,
@@ -1089,6 +1093,7 @@ async def edit_transaction(request: Request, tx_id: int):
         subscription_id=(int(match["id"]) if form.get("is_subscription")
                          and (match := db.match_subscription(merchant, bank, amount_cents))
                          else None),
+        verba_id=verba_id,
     )
     if category != tx["category"]:
         categorize_mod.learn(merchant, category)
@@ -1573,6 +1578,113 @@ def remove_fixed(item_id: int):
 
 
 # --------------------------------------------------------------------------
+# Verbas (allowances with a cap and a date window)
+# --------------------------------------------------------------------------
+
+
+def _verba_form(form) -> tuple[dict | None, str | None]:
+    name = (form.get("name") or "").strip()
+    amount_cents = parsing.parse_money_input(form.get("amount") or "")
+    start = parsing.parse_date_input(form.get("start_date") or "")
+    end = parsing.parse_date_input(form.get("end_date") or "")
+    if not name:
+        return None, "Dê um nome à verba."
+    if amount_cents is None or amount_cents <= 0:
+        return None, "O valor da verba precisa ser um número positivo."
+    if not start or not end:
+        return None, "Informe as datas de início e fim."
+    if end < start:
+        return None, "A data final precisa ser depois da inicial."
+    return {"name": name, "amount_cents": amount_cents,
+            "start_date": start, "end_date": end}, None
+
+
+@app.get("/verbas", response_class=HTMLResponse)
+def verbas_page(request: Request):
+    today = date.today()
+    today_iso = today.isoformat()
+    verbas = []
+    for row in db.list_verbas():
+        amount = int(row["amount_cents"])
+        spent = int(row["spent_cents"])
+        verbas.append({
+            "id": row["id"],
+            "name": row["name"],
+            "amount_cents": amount,
+            "spent_cents": spent,
+            "remaining_cents": amount - spent,
+            "start_date": row["start_date"],
+            "end_date": row["end_date"],
+            "active": row["start_date"] <= today_iso <= row["end_date"],
+            "ended": row["end_date"] < today_iso,
+            "upcoming": row["start_date"] > today_iso,
+            "show_suggestions": row["end_date"] >= today_iso,
+            "assigned": db.verba_transactions(row["id"]),
+            "suggestions": (db.verba_suggestions(row["id"])
+                            if row["end_date"] >= today_iso else []),
+        })
+    return _render(request, "verbas.html", verbas=verbas, today=today_iso)
+
+
+@app.post("/verbas")
+async def create_verba(request: Request):
+    form = await request.form()
+    values, error = _verba_form(form)
+    if error:
+        return _redirect("/verbas", error=error)
+    verba_id = db.create_verba(**values)
+    return _redirect(f"/verbas#verba-{verba_id}",
+                     notice=f"Verba {values['name']} criada.")
+
+
+@app.post("/verbas/{verba_id}/edit")
+async def edit_verba(request: Request, verba_id: int):
+    if db.get_verba(verba_id) is None:
+        return _redirect("/verbas", error="Essa verba não existe mais.")
+    form = await request.form()
+    values, error = _verba_form(form)
+    if error:
+        return _redirect(f"/verbas#verba-{verba_id}", error=error)
+    db.update_verba(verba_id, **values)
+    return _redirect(f"/verbas#verba-{verba_id}",
+                     notice=f"Verba {values['name']} atualizada.")
+
+
+@app.post("/verbas/{verba_id}/delete")
+def remove_verba(verba_id: int):
+    verba = db.get_verba(verba_id)
+    if verba is None:
+        return _redirect("/verbas", error="Essa verba não existe mais.")
+    db.delete_verba(verba_id)
+    return _redirect("/verbas",
+                     notice=f"Verba {verba['name']} excluída; os lançamentos continuam.")
+
+
+@app.post("/verbas/{verba_id}/assign")
+async def assign_verba(request: Request, verba_id: int):
+    verba = db.get_verba(verba_id)
+    if verba is None:
+        return _redirect("/verbas", error="Essa verba não existe mais.")
+    form = await request.form()
+    tx_ids = [int(v) for v in form.getlist("tx_ids") if str(v).isdigit()]
+    changed = db.assign_to_verba(verba_id, tx_ids)
+    return _redirect(f"/verbas#verba-{verba_id}",
+                     notice=f"{changed} lançamento(s) adicionado(s) à verba {verba['name']}.")
+
+
+@app.post("/verbas/remove")
+async def remove_from_verba(request: Request):
+    form = await request.form()
+    tx_id = (form.get("tx_id") or "").strip()
+    back = (form.get("return_to") or "/verbas").strip()
+    if not back.startswith("/"):
+        back = "/verbas"
+    if tx_id.isdigit():
+        db.remove_from_verba(int(tx_id))
+    return _redirect(back, notice="Lançamento removido da verba.")
+
+
+# --------------------------------------------------------------------------
 # Summary
 # --------------------------------------------------------------------------
 # Summary and Overview share `reporting.statement_month_for` and
@@ -1672,6 +1784,7 @@ def summary_page(request: Request):
     return _render(
         request, "summary.html",
         bill_reminders=reporting.bill_reminders(today),
+        verba_cards=reporting.verba_cards(today),
         return_to=f"/summary?month={month}",
         month=month,
         months=months,

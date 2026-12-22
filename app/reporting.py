@@ -259,3 +259,33 @@ def bill_reminders(today: date | None = None) -> list[dict]:
         reminders.extend(shown[:SHOWN_PER_BANK])
     reminders.sort(key=lambda row: (row["due"], row["bank"].casefold()))
     return reminders
+
+
+# --------------------------------------------------------------------------
+# Verbas (allowances)
+# --------------------------------------------------------------------------
+
+def verba_cards(today: date | None = None) -> list[dict]:
+    """Active verbas for the card on Summary and Spending: today inside the dates."""
+    today = today or date.today()
+    cards: list[dict] = []
+    for row in db.list_verbas():
+        if row["start_date"] > today.isoformat() or row["end_date"] < today.isoformat():
+            continue
+        amount = int(row["amount_cents"])
+        spent = int(row["spent_cents"])
+        remaining = amount - spent
+        days_left = max(1, (date.fromisoformat(row["end_date"]) - today).days + 1)
+        cards.append({
+            "id": row["id"],
+            "name": row["name"],
+            "amount_cents": amount,
+            "spent_cents": spent,
+            "remaining_cents": remaining,
+            "start_date": row["start_date"],
+            "end_date": row["end_date"],
+            "days_left": days_left,
+            "per_day_cents": max(0, remaining) // days_left,
+            "over": remaining < 0,
+        })
+    return cards

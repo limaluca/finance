@@ -16,6 +16,7 @@
         <a href="/summary" {% if request.url.path == '/summary' %}class="active"{% endif %}>Resumo</a>
         <a href="/overview" {% if request.url.path == '/overview' %}class="active"{% endif %}>Visão geral</a>
         <a href="/" {% if request.url.path == '/' %}class="active"{% endif %}>Gastos</a>
+        <a href="/verbas" {% if request.url.path.startswith('/verbas') %}class="active"{% endif %}>Verbas</a>
         <a href="/installments" {% if request.url.path.startswith('/installments') %}class="active"{% endif %}>Parcelas</a>
         <a href="/subscriptions" {% if request.url.path.startswith('/subscriptions') %}class="active"{% endif %}>Assinaturas</a>
         <a href="/fixed" {% if request.url.path.startswith('/fixed') %}class="active"{% endif %}>Despesas fixas</a>

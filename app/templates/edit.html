@@ -17,6 +17,12 @@
                     value="{{ '%.2f' | format(tx.amount_cents / 100) }}" required></label>
         </div>
         <div class="form-row" style="margin-top:8px">
+            <label>Verba
+                <select name="verba_id">
+                    <option value="">— nenhuma —</option>
+                    {% for v in verbas %}<option value="{{ v.id }}" {% if tx.verba_id == v.id %}selected{% endif %}>{{ v.name }} ({{ v.start_date }} – {{ v.end_date }})</option>{% endfor %}
+                </select>
+            </label>
             <label>Cartão
                 <select name="bank">
                     {% for b in card_banks %}<option value="{{ b }}" {% if b == tx.bank %}selected{% endif %}>{{ b }}</option>{% endfor %}

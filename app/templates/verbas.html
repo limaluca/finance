@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% import "_bars.html" as bars %}
+{% block title %}Verbas{% endblock %}
+{% block window %}Verbas{% endblock %}
+
+{% block content %}
+<h1>Verbas</h1>
+<p class="hint">Uma verba é um valor com limite e um período (ex.: verba de férias da empresa).
+Os lançamentos entram nela quando você marca as sugestões do período ou escolhe a verba
+ao editar um lançamento. Um lançamento pertence a no máximo uma verba.</p>
+
+<fieldset>
+    <legend>Nova verba</legend>
+    <form method="post" action="/verbas" class="form-row">
+        <label>Nome <input type="text" name="name" size="20" placeholder="ex.: Férias" required></label>
+        <label>Valor <input type="text" name="amount" size="10" placeholder="2.000,00" required></label>
+        <label>Início <input type="date" name="start_date" value="{{ today }}" required></label>
+        <label>Fim <input type="date" name="end_date" value="{{ today }}" required></label>
+        <button type="submit">Criar verba</button>
+    </form>
+</fieldset>
+
+{% if verbas %}
+    {% for v in verbas %}
+    <section id="verba-{{ v.id }}">
+    <fieldset>
+        <legend>
+            {{ v.name }}
+            {% if v.active %}<span class="badge">ativa</span>
+            {% elif v.upcoming %}<span class="badge warn">futura</span>
+            {% else %}<span class="badge">encerrada</span>{% endif %}
+        </legend>
+        <div class="cards">
+            <div class="card big">
+                <span class="label">Restante</span>
+                <span class="value {{ 'overview-negative' if v.remaining_cents < 0 }}">{{ money(v.remaining_cents) }}</span>
+                <span class="label">de {{ money(v.amount_cents) }} &middot; {{ v.start_date }} &ndash; {{ v.end_date }}</span>
+            </div>
+            <div class="card">
+                <span class="label">Gasto</span>
+                <span class="value">{{ money(v.spent_cents) }}</span>
+                <span class="label">{{ v.assigned|length }} lançamento(s)</span>
+            </div>
+        </div>
+        <p>{{ bars.amounts(v.spent_cents, v.amount_cents, money(v.spent_cents), money(v.amount_cents), 'wide') }}</p>
+        {% if v.remaining_cents < 0 %}
+        <p class="hint" style="color:#800000"><b>Limite excedido em {{ money(-v.remaining_cents) }}.</b></p>
+        {% endif %}
+
+        <details>
+            <summary>Editar verba</summary>
+            <form method="post" action="/verbas/{{ v.id }}/edit" class="form-row">
+                <label>Nome <input type="text" name="name" size="20" value="{{ v.name }}" required></label>
+                <label>Valor <input type="text" name="amount" size="10"
+                       value="{{ '%.2f' | format(v.amount_cents / 100) }}" required></label>
+                <label>Início <input type="date" name="start_date" value="{{ v.start_date }}" required></label>
+                <label>Fim <input type="date" name="end_date" value="{{ v.end_date }}" required></label>
+                <button type="submit">Salvar alterações</button>
+            </form>
+            <form method="post" action="/verbas/{{ v.id }}/delete"
+                  onsubmit="return confirm('Excluir a verba {{ v.name }}? Os lançamentos continuam salvos, só perdem a verba.')">
+                <button type="submit">Excluir verba</button>
+                <span class="hint">Os lançamentos continuam na lista de gastos.</span>
+            </form>
+        </details>
+
+        <h3>Lançamentos na verba ({{ v.assigned|length }})</h3>
+        {% if v.assigned %}
+        <table class="grid">
+            <thead>
+                <tr><th>Data</th><th>Estabelecimento</th><th>Cartão</th>
+                    <th>Categoria</th><th class="num">Valor</th><th></th></tr>
+            </thead>
+            <tbody>
+            {% for tx in v.assigned %}
+                <tr>
+                    <td>{{ tx.occurred_on }}</td>
+                    <td>{{ tx.merchant }}</td>
+                    <td>{{ tx.bank }}</td>
+                    <td>{{ tx.category | cat }}</td>
+                    <td class="num">{{ money(tx.amount_cents, tx.currency) }}</td>
+                    <td class="num">
+                        <form method="post" action="/verbas/remove" style="display:inline">
+                            <input type="hidden" name="tx_id" value="{{ tx.id }}">
+                            <input type="hidden" name="return_to" value="/verbas#verba-{{ v.id }}">
+                            <button type="submit" class="link">remover</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="muted">Nenhum lançamento na verba ainda. Marque abaixo os que pertencem a ela.</p>
+        {% endif %}
+
+        {% if v.show_suggestions %}
+        <h3>Sugestões no período ({{ v.suggestions|length }})</h3>
+        {% if v.suggestions %}
+        <p class="hint">Lançamentos sem verba entre {{ v.start_date }} e {{ v.end_date }}.</p>
+        <form method="post" action="/verbas/{{ v.id }}/assign">
+            <table class="grid">
+                <thead>
+                    <tr><th>Adicionar</th><th>Data</th><th>Estabelecimento</th><th>Cartão</th>
+                        <th>Categoria</th><th class="num">Valor</th></tr>
+                </thead>
+                <tbody>
+                {% for tx in v.suggestions %}
+                    <tr>
+                        <td><input type="checkbox" name="tx_ids" value="{{ tx.id }}"></td>
+                        <td>{{ tx.occurred_on }}</td>
+                        <td>{{ tx.merchant }}</td>
+                        <td>{{ tx.bank }}</td>
+                        <td>{{ tx.category | cat }}</td>
+                        <td class="num">{{ money(tx.amount_cents, tx.currency) }}</td>
+                    </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <p><button type="submit">Adicionar selecionados à verba</button></p>
+        </form>
+        {% else %}
+        <p class="muted">Nenhum lançamento sem verba dentro do período.</p>
+        {% endif %}
+        {% endif %}
+    </fieldset>
+    </section>
+    {% endfor %}
+{% else %}
+<p class="muted">Nenhuma verba criada ainda. Crie a primeira acima.</p>
+{% endif %}
+{% endblock %}
+
+{% block status %}{{ verbas|length }} verba(s){% endblock %}

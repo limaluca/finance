@@ -244,6 +244,12 @@ def dashboard(request: Request):
     category = request.query_params.get("category") or None
     search = request.query_params.get("q") or None
     bank = request.query_params.get("bank") or None
+    verba_options = db.list_verbas()
+    verba_names = {int(row["id"]): row["name"] for row in verba_options}
+    verba_param = request.query_params.get("ferias") or ""
+    selected_verba = (int(verba_param)
+                      if verba_param.isdigit() and int(verba_param) in verba_names
+                      else None)
     card_banks = db.card_banks()
     bank_filters = db.all_banks()
     if bank not in bank_filters:
@@ -262,13 +268,15 @@ def dashboard(request: Request):
 
     transactions = db.list_transactions(statement=selected_statement, category=category,
                                         search=search, sort=sort,
-                                        direction=direction, bank=bank)
+                                        direction=direction, bank=bank,
+                                        verba_id=selected_verba)
     spending = sum(t["amount_cents"] for t in transactions if t["amount_cents"] > 0)
     credits = sum(t["amount_cents"] for t in transactions if t["amount_cents"] < 0)
 
     from urllib.parse import urlencode
     filters = {"statement": selected_statement, "category": category,
-               "q": search, "bank": bank}
+               "q": search, "bank": bank,
+               "ferias": str(selected_verba) if selected_verba else None}
     export_query = urlencode({k: v for k, v in filters.items() if v})
 
     # A filtered list has already been narrowed by hand, so it is shown whole.
@@ -316,6 +324,9 @@ def dashboard(request: Request):
         selected_category=category,
         search=search or "",
         selected_bank=bank,
+        selected_verba=selected_verba,
+        verba_options=verba_options,
+        verba_names=verba_names,
         recurring_other_count=(recurring_other_count
                                if selected_statement == building else 0),
         card_banks=card_banks,
@@ -895,9 +906,12 @@ def export_csv(request: Request):
     selected_statement = _statement_filter(request)
     category = request.query_params.get("category") or None
     search = request.query_params.get("q") or None
+    ferias_raw = request.query_params.get("ferias") or ""
+    verba_id = int(ferias_raw) if ferias_raw.isdigit() else None
 
     transactions = db.list_transactions(statement=selected_statement,
-                                        category=category, search=search)
+                                        category=category, search=search,
+                                        verba_id=verba_id)
     body = csv_io.export_rows(transactions)
 
     stamp = selected_statement or date.today().isoformat()

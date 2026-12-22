@@ -106,6 +106,18 @@ def run() -> int:
                   all(row["verba_id"] == verba_id for row in db.verba_transactions(verba_id))
                   and "Hotel" not in {r["merchant"] for r in db.verba_suggestions(verba_id)})
 
+            rows = db.list_transactions(verba_id=verba_id)
+            check("list_transactions filters by verba",
+                  {r["merchant"] for r in rows} == {"Hotel", "Restaurante"},
+                  str([r["merchant"] for r in rows]))
+            filtered = main.dashboard(_request("/", query=f"ferias={verba_id}"))
+            filtered_body = filtered.body.decode("utf-8")
+            check("Spending filter by Férias shows only assigned purchases",
+                  "Hotel" in filtered_body and "Mercado" not in filtered_body)
+            full_body = main.dashboard(_request("/")).body.decode("utf-8")
+            check("assigned purchases carry a Férias badge in the list",
+                  "férias: Férias" in full_body)
+
             db.assign_to_verba(verba_id, [txs["Estorno hotel"]])
             check("a refund assigned to the verba reduces the spent amount",
                   db.get_verba(verba_id)["spent_cents"] == 10500)

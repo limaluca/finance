@@ -127,6 +127,14 @@
                 {% for b in bank_filters %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}{% if b not in active_banks %} (arquivado){% endif %}</option>{% endfor %}
             </select>
         </label>
+        {% if verba_options %}
+        <label>Férias
+            <select name="ferias">
+                <option value="">Todas</option>
+                {% for v in verba_options %}<option value="{{ v.id }}" {% if v.id == selected_verba %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
+            </select>
+        </label>
+        {% endif %}
         <label>Estabelecimento <input type="text" name="q" value="{{ search }}" size="18"></label>
         <input type="hidden" name="sort" value="{{ sort }}">
         <input type="hidden" name="dir" value="{{ direction }}">
@@ -221,7 +229,7 @@
             </td>
             <td>{{ tx.occurred_on }}</td>
             <td title="{{ weekday_long(tx.occurred_on) }}">{{ weekday(tx.occurred_on) }}</td>
-            <td>{{ tx.merchant }}{% if tx.is_subscription %} <span class="badge">assinatura</span>{% endif %}</td>
+            <td>{{ tx.merchant }}{% if tx.is_subscription %} <span class="badge">assinatura</span>{% endif %}{% if tx.verba_id %} <span class="badge">férias: {{ verba_names.get(tx.verba_id, '') }}</span>{% endif %}</td>
             <td>{{ tx.category | cat }}</td>
             <td class="num {{ 'credit' if tx.amount_cents < 0 else 'debit' }}">{{ money(tx.amount_cents, tx.currency) }}</td>
             <td class="num">

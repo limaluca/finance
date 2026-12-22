@@ -449,7 +449,8 @@ DEFAULT_SORT = "date"
 def list_transactions(statement: str | None = None, category: str | None = None,
                       search: str | None = None, sort: str | None = None,
                       direction: str = "desc",
-                      bank: str | None = None) -> list[sqlite3.Row]:
+                      bank: str | None = None,
+                      verba_id: int | None = None) -> list[sqlite3.Row]:
     sql = "SELECT * FROM transactions WHERE 1=1"
     params: list = []
     if statement:
@@ -467,6 +468,9 @@ def list_transactions(statement: str | None = None, category: str | None = None,
     if bank:
         sql += " AND bank = ?"
         params.append(bank)
+    if verba_id is not None:
+        sql += " AND verba_id = ?"
+        params.append(verba_id)
 
     column = SORT_COLUMNS.get(sort or DEFAULT_SORT, SORT_COLUMNS[DEFAULT_SORT])
     order = "ASC" if direction == "asc" else "DESC"

@@ -241,6 +241,35 @@
 </table>
 </form>
 
+{% if other_transactions %}
+<details class="other-card-box" style="margin-top:12px">
+    <summary>
+        <span class="action-button"><b>Ver lançamentos de {{ other_banks }}
+        ({{ other_transactions|length }}) &middot; {{ money(other_total) }}</b></span>
+    </summary>
+    <p class="hint">Despesas de outros cartões nesta fatura, fora da lista principal de {{ main_bank }}.</p>
+    <table class="grid">
+        <thead>
+            <tr><th>Data</th><th>Dia</th><th>Estabelecimento</th><th>Cartão</th>
+                <th>Categoria</th><th class="num">Valor</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for tx in other_transactions %}
+            <tr>
+                <td>{{ tx.occurred_on }}</td>
+                <td title="{{ weekday_long(tx.occurred_on) }}">{{ weekday(tx.occurred_on) }}</td>
+                <td>{{ tx.merchant }}{% if tx.is_subscription %} <span class="badge">assinatura</span>{% endif %}{% if tx.installment_id %} <span class="badge">parcela</span>{% endif %}{% if tx.verba_id %} <span class="badge">férias: {{ verba_names.get(tx.verba_id, '') }}</span>{% endif %}</td>
+                <td>{{ tx.bank }}</td>
+                <td>{{ tx.category | cat }}</td>
+                <td class="num">{{ money(tx.amount_cents, tx.currency) }}</td>
+                <td class="num"><a href="/transactions/{{ tx.id }}/edit">editar</a></td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</details>
+{% endif %}
+
 {% if remaining_count %}
 <div class="toolbar">
     <a href="{{ more_url }}"><b>Mostrar mais {{ next_batch }}</b></a>

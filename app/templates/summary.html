@@ -41,14 +41,14 @@
     {% for bank in summary_banks %}
     <a class="card" href="/?statement={{ statement_month }}&amp;bank={{ bank | urlencode }}">
         <span class="label">Fatura {{ bank }} &mdash; {{ statement_month }}</span>
-        <span class="value">{{ money(itau_total if bank == 'Itaú' else card_spending_by_bank[bank]) }}</span>
+        <span class="value">{{ money(main_total if bank == main_bank else card_spending_by_bank[bank]) }}</span>
         <span class="label">{{ card_counts[bank] }} operações &middot; compras {{ money(card_spending_by_bank[bank]) }}</span>
         <span class="label">{{ statement_periods[bank] }}</span>
-        {% if bank == 'Itaú' and itau_installments %}
-        <span class="label">Inclui {{ money(itau_installments) }} em parcelas</span>
+        {% if bank == main_bank and main_installments %}
+        <span class="label">Inclui {{ money(main_installments) }} em parcelas</span>
         {% endif %}
         {% if bank_bill_totals[bank] is not none %}
-        {% set difference = bank_bill_totals[bank] - (itau_total if bank == 'Itaú' else card_spending_by_bank[bank]) %}
+        {% set difference = bank_bill_totals[bank] - (main_total if bank == main_bank else card_spending_by_bank[bank]) %}
         {% if difference | abs > 1000 %}
         <span class="label">Diferença em relação a compras + parcelas: {{ money(difference) }}</span>
         {% endif %}

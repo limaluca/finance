@@ -262,7 +262,8 @@ def dashboard(request: Request):
     today = date.today()
     month_end = today.replace(
         day=calendar.monthrange(today.year, today.month)[1]).isoformat()
-    building = statement.current_statement(today, bank=bank or "Itaú")
+    main_bank = reporting.main_bank()
+    building = statement.current_statement(today, bank=bank or main_bank)
     calendar_month = today.strftime("%Y-%m")
     selected_statement = requested_statement or building
 
@@ -270,6 +271,17 @@ def dashboard(request: Request):
                                         search=search, sort=sort,
                                         direction=direction, bank=bank,
                                         verba_id=selected_verba)
+    # On the building bill, the main card's expenses stay in the list and the
+    # other cards are folded into an expandable box at the bottom.
+    other_transactions: list = []
+    if (selected_statement == building and bank is None and not category
+            and not search and not selected_verba and main_bank in card_banks
+            and len(card_banks) > 1):
+        other_transactions = [t for t in transactions if t["bank"] != main_bank]
+        transactions = [t for t in transactions if t["bank"] == main_bank]
+    other_total = sum(t["amount_cents"] for t in other_transactions
+                      if t["amount_cents"] > 0 and not t["installment_id"])
+    other_banks = ", ".join(sorted({t["bank"] for t in other_transactions}))
     spending = sum(t["amount_cents"] for t in transactions
                    if t["amount_cents"] > 0 and not t["installment_id"])
     credits = sum(t["amount_cents"] for t in transactions
@@ -308,6 +320,10 @@ def dashboard(request: Request):
     return _render(
         request, "dashboard.html",
         transactions=visible,
+        other_transactions=other_transactions,
+        other_total=other_total,
+        other_banks=other_banks,
+        main_bank=main_bank,
         total_count=len(transactions),
         shown_count=len(visible),
         remaining_count=len(transactions) - len(visible),
@@ -1745,7 +1761,7 @@ def summary_page(request: Request):
 
     today = date.today()
     statement_month = _summary_statement_month(month, today)
-    itau_statement_month = statement_month
+    main_bank = reporting.main_bank()
     card_banks = db.card_banks()
     transactions = []
     for bank_name in card_banks:
@@ -1788,15 +1804,15 @@ def summary_page(request: Request):
     subscriptions = components["subscriptions"]
     fixed = components["fixed"]
     card_expenses_for_total = components["card_expenses_for_total"]
-    itau_bill_rollups = commitments.by_bank(installment_rows, subscription_rows,
-                                            month=itau_statement_month)
-    itau_card_spending = card_spending_by_bank.get("Itaú", 0)
-    itau_installments = sum(
-        bank.monthly_cents for bank in itau_bill_rollups
-        if bank.bank.casefold() == "itaú"
+    main_rollups = commitments.by_bank(installment_rows, subscription_rows,
+                                       month=statement_month)
+    main_card_spending = card_spending_by_bank.get(main_bank, 0)
+    main_installments = sum(
+        bank.monthly_cents for bank in main_rollups
+        if bank.bank.casefold() == main_bank.casefold()
     )
-    itau_total = itau_card_spending + itau_installments
-    summary_banks = [bank for bank in card_banks if bank == "Itaú"]
+    main_total = main_card_spending + main_installments
+    summary_banks = [main_bank] if main_bank in card_banks else []
 
     committed = components["committed_total"]
 
@@ -1831,12 +1847,12 @@ def summary_page(request: Request):
         prev_month=db.shift_month(month, -1),
         next_month=db.shift_month(month, 1),
         card_spending_by_bank=card_spending_by_bank,
-        itau_card_spending=itau_card_spending,
-        itau_installments=itau_installments,
-        itau_total=itau_total,
+        main_bank=main_bank,
+        main_card_spending=main_card_spending,
+        main_installments=main_installments,
+        main_total=main_total,
         card_counts=card_counts,
         summary_banks=summary_banks,
-        itau_statement_month=itau_statement_month,
         card_count=len(transactions),
         installments=installments,
         subscriptions=subscriptions,

@@ -25,6 +25,15 @@ def _setting_cents(key: str) -> int | None:
         return None
 
 
+def main_bank() -> str:
+    """The card the app centres on: C6 when configured, otherwise Itaú."""
+    banks = db.card_banks()
+    for preferred in ("C6", "Itaú"):
+        if preferred in banks:
+            return preferred
+    return banks[0] if banks else "Itaú"
+
+
 def statement_month_for(month: str, today: date | None = None) -> str:
     """Maps a calendar month to the card statement that holds its bills.
 
@@ -33,7 +42,7 @@ def statement_month_for(month: str, today: date | None = None) -> str:
     """
     today = today or date.today()
     current_month = commitments.this_month(today)
-    anchor = statement.current_statement(today, bank="Itaú")
+    anchor = statement.current_statement(today, bank=main_bank())
     return db.shift_month(anchor, db.months_between(current_month, month))
 
 

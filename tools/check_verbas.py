@@ -236,6 +236,11 @@ def run() -> int:
             check("the scan bulk-selection script is actually rendered",
                   "<script>" in scanned and "function feriaTick(" in scanned
                   and "function feriaCount(" in scanned)
+            check("the scan shows a footer summing only the ticked expenses",
+                  "Total dos marcados" in scanned
+                  and 'id="feria-total-' in scanned
+                  and 'data-amount="5000"' in scanned
+                  and "function feriaMoney(" in scanned)
             db.assign_to_verba(ended_id, [
                 row["id"] for row in db.verba_suggestions(ended_id)
                 if row["merchant"] == "Hotel antigo"])

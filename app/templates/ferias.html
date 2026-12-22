@@ -130,6 +130,7 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
                 {% for tx in v.suggestions %}
                     <tr>
                         <td><input type="checkbox" name="tx_ids" value="{{ tx.id }}"
+                                   data-amount="{{ tx.amount_cents }}"
                                    onchange="feriaCount({{ v.id }})"></td>
                         <td>{{ tx.occurred_on }}</td>
                         <td>{{ tx.merchant }}{% if tx.is_subscription %} <span class="badge">assinatura</span>{% endif %}{% if tx.installment_id %} <span class="badge">parcela</span>{% endif %}</td>
@@ -139,6 +140,12 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
                     </tr>
                 {% endfor %}
                 </tbody>
+                <tfoot>
+                    <tr>
+                        <th colspan="5">Total dos marcados</th>
+                        <th class="num" id="feria-total-{{ v.id }}">{{ money(0) }}</th>
+                    </tr>
+                </tfoot>
             </table>
             <p><button type="submit">Adicionar selecionados às férias</button></p>
         </form>
@@ -156,12 +163,27 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
 function feriaBoxes(id) {
     return document.querySelectorAll('#feria-form-' + id + ' input[name="tx_ids"]');
 }
+function feriaMoney(cents) {
+    var sign = cents < 0 ? '-' : '';
+    var value = Math.abs(cents);
+    var whole = String(Math.floor(value / 100));
+    var fraction = String(value % 100).padStart(2, '0');
+    return sign + 'R$ ' + whole.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ',' + fraction;
+}
 function feriaCount(id) {
     var boxes = feriaBoxes(id);
     var n = 0;
-    boxes.forEach(function (box) { if (box.checked) n++; });
+    var total = 0;
+    boxes.forEach(function (box) {
+        if (box.checked) {
+            n++;
+            total += Number(box.dataset.amount || 0);
+        }
+    });
     var label = document.getElementById('feria-count-' + id);
     if (label) label.textContent = n + (n === 1 ? ' selecionado' : ' selecionados');
+    var totalLabel = document.getElementById('feria-total-' + id);
+    if (totalLabel) totalLabel.textContent = feriaMoney(total);
     var all = document.getElementById('feria-all-' + id);
     if (all) {
         all.checked = boxes.length > 0 && n === boxes.length;

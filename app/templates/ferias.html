@@ -113,16 +113,24 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
         <p class="hint">Lançamentos sem férias entre {{ v.start_date }} e {{ v.end_date }}.
         Cobranças marcadas como <b>assinatura</b> ou <b>parcela</b> aparecem com selo para
         você não incluir por engano.</p>
-        <form method="post" action="/ferias/{{ v.id }}/assign">
+        <form method="post" action="/ferias/{{ v.id }}/assign" id="feria-form-{{ v.id }}">
+            <div class="toolbar">
+                <button type="button" onclick="feriaTick({{ v.id }}, true)">Marcar todos</button>
+                <button type="button" onclick="feriaTick({{ v.id }}, false)">Desmarcar todos</button>
+                <span id="feria-count-{{ v.id }}" class="hint">0 selecionados</span>
+            </div>
             <table class="grid">
                 <thead>
-                    <tr><th>Adicionar</th><th>Data</th><th>Estabelecimento</th><th>Cartão</th>
+                    <tr><th><input type="checkbox" id="feria-all-{{ v.id }}"
+                            onclick="feriaTick({{ v.id }}, this.checked)"
+                            title="Marcar todos"> Adicionar</th><th>Data</th><th>Estabelecimento</th><th>Cartão</th>
                         <th>Categoria</th><th class="num">Valor</th></tr>
                 </thead>
                 <tbody>
                 {% for tx in v.suggestions %}
                     <tr>
-                        <td><input type="checkbox" name="tx_ids" value="{{ tx.id }}"></td>
+                        <td><input type="checkbox" name="tx_ids" value="{{ tx.id }}"
+                                   onchange="feriaCount({{ v.id }})"></td>
                         <td>{{ tx.occurred_on }}</td>
                         <td>{{ tx.merchant }}{% if tx.is_subscription %} <span class="badge">assinatura</span>{% endif %}{% if tx.installment_id %} <span class="badge">parcela</span>{% endif %}</td>
                         <td>{{ tx.bank }}</td>
@@ -145,5 +153,27 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
 <p class="muted">Nenhuma reserva de férias criada ainda. Crie a primeira acima.</p>
 {% endif %}
 {% endblock %}
+
+<script>
+function feriaBoxes(id) {
+    return document.querySelectorAll('#feria-form-' + id + ' input[name="tx_ids"]');
+}
+function feriaCount(id) {
+    var boxes = feriaBoxes(id);
+    var n = 0;
+    boxes.forEach(function (box) { if (box.checked) n++; });
+    var label = document.getElementById('feria-count-' + id);
+    if (label) label.textContent = n + (n === 1 ? ' selecionado' : ' selecionados');
+    var all = document.getElementById('feria-all-' + id);
+    if (all) {
+        all.checked = boxes.length > 0 && n === boxes.length;
+        all.indeterminate = n > 0 && n < boxes.length;
+    }
+}
+function feriaTick(id, state) {
+    feriaBoxes(id).forEach(function (box) { box.checked = state; });
+    feriaCount(id);
+}
+</script>
 
 {% block status %}{{ verbas|length }} reserva(s) de férias{% endblock %}

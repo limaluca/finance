@@ -230,6 +230,9 @@ def run() -> int:
                   "Hotel antigo" in scanned and "Assinatura antiga" in scanned)
             check("subscriptions in the scan carry a badge",
                   '<span class="badge">assinatura</span>' in scanned)
+            check("the scan can tick and untick all expenses",
+                  "Marcar todos" in scanned and "Desmarcar todos" in scanned
+                  and "feriaTick(" in scanned)
             db.assign_to_verba(ended_id, [
                 row["id"] for row in db.verba_suggestions(ended_id)
                 if row["merchant"] == "Hotel antigo"])

@@ -78,7 +78,11 @@
     <tbody>
     {% for s in subscriptions %}
         <tr>
-            <td>{{ s.description }}</td>
+            <td>{{ s.description }}
+                {% if linked_charge_labels.get(s.id) %}
+                <div class="hint">Cobrança: {{ linked_charge_labels[s.id] }}</div>
+                {% endif %}
+            </td>
             <td class="num">{{ money(s.monthly_cents, s.currency) }}</td>
             <td class="num muted">{{ money(s.monthly_cents * 12, s.currency) }}</td>
             <td>{{ s.bank }}</td>

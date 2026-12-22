@@ -1445,10 +1445,18 @@ def subscriptions_page(request: Request):
         entry["count"] += 1
         entry["monthly_cents"] += row["monthly_cents"]
 
+    linked_charge_labels = {}
+    for row in shown:
+        charges = db.linked_subscription_charges(int(row["id"]))
+        if charges and (merchants.normalize(charges[0]["merchant"])
+                        != merchants.normalize(row["description"])):
+            linked_charge_labels[int(row["id"])] = charges[0]["merchant"]
+
     return _render(
         request, "subscriptions.html",
         subscriptions=shown,
         subscription_choices=rows,
+        linked_charge_labels=linked_charge_labels,
         unlinked_charges=db.unlinked_subscription_charges(),
         totals=commitments.subscription_totals(shown),
         overall=commitments.subscription_totals(rows),

@@ -205,6 +205,45 @@ def batch_status(batch_id: str) -> str:
     return "saved" if "saved" in statuses else "discarded"
 
 
+def _name_key(text: str) -> str:
+    import unicodedata
+
+    folded = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
+    return " ".join(folded.casefold().split())
+
+
+def ensure_installment_plan(merchant: str, amount_cents: int, number: int | None,
+                            total: int | None, bank: str,
+                            occurred_on: str) -> int | None:
+    """Find or create the installment plan behind a "Parcela X de Y" row.
+
+    The row's amount is that installment. `number` is which installment falls on
+    the statement containing `occurred_on`, so the plan's first month is shifted
+    back accordingly. Returns the plan id, or None when no plan applies.
+    """
+    if (amount_cents <= 0 or not number or not total or total < 2
+            or number < 1 or number > total or total > 120):
+        return None
+    if bank not in db.card_banks():
+        return None
+    try:
+        statement_month = statement.statement_for_date(occurred_on, bank=bank)
+    except (TypeError, ValueError):
+        return None
+    first_month = db.shift_month(statement_month, -(number - 1))
+    key = _name_key(merchant)
+    for row in db.list_installments():
+        if (row["bank"].casefold() == bank.casefold()
+                and int(row["monthly_cents"]) == int(amount_cents)
+                and int(row["total_installments"] or 1) == int(total)
+                and row["first_month"] == first_month
+                and _name_key(row["description"]) == key):
+            return int(row["id"])
+    return db.create_installment(
+        description=merchant, monthly_cents=int(amount_cents),
+        total=int(total), first_month=first_month, bank=bank)
+
+
 def save_batch(batch_id: str) -> dict:
     """Save every parsed row, blocking duplicates. Returns a small report."""
     records = db.get_batch(batch_id)
@@ -250,6 +289,9 @@ def save_batch(batch_id: str) -> dict:
                 "import_id": record["id"],
                 "raw_line": row.get("raw_line"),
                 "date_source": "confirmed",
+                "installment_id": None,
+                "installment_number": row.get("installment_number"),
+                "installment_total": row.get("installment_total"),
             })
 
     groups: dict[int, list[dict]] = {}
@@ -278,6 +320,12 @@ def save_batch(batch_id: str) -> dict:
                 skipped_likely += 1
                 continue
             row.pop("date_source", None)
+            number = row.pop("installment_number", None)
+            total = row.pop("installment_total", None)
+            if number and total and row["amount_cents"] > 0 and not row["is_subscription"]:
+                row["installment_id"] = ensure_installment_plan(
+                    row["merchant"], row["amount_cents"], number, total,
+                    row["bank"], row["occurred_on"])
             rows.append(row)
 
     saved = db.insert_transactions(rows)

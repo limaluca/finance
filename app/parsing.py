@@ -393,6 +393,10 @@ class ParsedTransaction:
     amount_cents: int
     occurred_on: str
     occurred_time: str | None = None
+    # Set when the merchant bought in installments ("Parcela 1 de 2"): the
+    # amount is that installment, and saving links it to an installment plan.
+    installment_number: int | None = None
+    installment_total: int | None = None
     currency: str = ""
     category: str = ""
     bank: str = "Inter"

@@ -5,6 +5,7 @@ network. Run with `tools/check_bot.py` (also part of `finance check`).
 """
 
 import json
+import json
 import sys
 import tempfile
 from datetime import date
@@ -13,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import bot as bot_mod  # noqa: E402
-from app import config, db, ingest  # noqa: E402
+from app import config, db, ingest, reporting  # noqa: E402
 from app.ocr.base import OcrResult, TextBox  # noqa: E402
 
 CHAT = "123"
@@ -369,6 +370,51 @@ def run() -> int:
                   and 'href="/confirm/waiting1"' in body)
             check("import history explains the Telegram path",
                   "chegam aqui como" in body)
+
+            # --- C6 installment charge links to a plan -------------------
+            def add_installment_batch(batch_id, occurred_on, number, merchant):
+                db.create_import(
+                    filename=f"{batch_id}.jpg", original_name=f"{batch_id}.jpg",
+                    engine="fake", raw_text="", batch_id=batch_id, boxes_json="[]",
+                    card_bank="C6",
+                    parsed_json=json.dumps([{
+                        "occurred_on": occurred_on, "merchant": merchant,
+                        "amount_cents": 5999, "currency": "BRL",
+                        "category": "Shopping", "bank": "C6",
+                        "is_subscription": False, "installment_number": number,
+                        "installment_total": 2, "source_image": f"{batch_id}.jpg",
+                    }]))
+
+            add_installment_batch("c6inst1", "2026-12-21", 1,
+                                  "CEA SLS 439 ECPC SAO LUI")
+            first_inst = ingest.save_batch("c6inst1")
+            plans = [p for p in db.list_installments()
+                     if p["description"] == "CEA SLS 439 ECPC SAO LUI"]
+            check("saving a Parcela 1 de 2 row creates the plan",
+                  first_inst["saved"] == 1 and len(plans) == 1
+                  and plans[0]["monthly_cents"] == 5999
+                  and plans[0]["total_installments"] == 2
+                  and plans[0]["first_month"] == "2027-01"
+                  and plans[0]["bank"] == "C6",
+                  str((first_inst, [dict(p) for p in plans])))
+            linked = db.list_transactions(bank="C6")
+            check("the installment charge is shown but linked to the plan",
+                  len(linked) == 1 and linked[0]["installment_id"] == plans[0]["id"])
+            check("the linked charge is not counted twice in the bill",
+                  reporting.bill_total("C6", "2027-01") == 5999,
+                  str(reporting.bill_total("C6", "2027-01")))
+
+            add_installment_batch("c6inst2", "2027-01-21", 2,
+                                  "CEA SLS 439 ECPC SAO LUI")
+            second_inst = ingest.save_batch("c6inst2")
+            plans_after = [p for p in db.list_installments()
+                           if p["description"] == "CEA SLS 439 ECPC SAO LUI"]
+            check("next month's Parcela 2 de 2 reuses the same plan",
+                  second_inst["saved"] == 1 and len(plans_after) == 1,
+                  str((second_inst, len(plans_after))))
+            check("both linked charges are excluded; the plan counts once",
+                  reporting.bill_total("C6", "2027-01") == 5999
+                  and reporting.bill_total("C6", "2027-02") == 5999)
     finally:
         ingest.ocr.run_ocr = old_ocr
         config.DB_PATH, config.UPLOAD_DIR = old_db, old_uploads

@@ -20,6 +20,8 @@ _PAYMENT = re.compile(r"\b(?:inclus[aã]o\s+de\s+pagamento|pagamento)\b", re.IGN
 _CANCELLED = re.compile(
     r"\b(?:cancelad[ao]s?|negad[ao]s?|recusad[ao]s?|cancelled|declined)\b",
     re.IGNORECASE)
+_INSTALLMENT = re.compile(r"\bparcela\s+(\d{1,2})\s*(?:de|/)\s*(\d{1,2})\b",
+                          re.IGNORECASE)
 _HEADER = re.compile(
     r"^(?:buscar|fatura\s+atual|ultimas\s+3\s+faturas|fatura\s+de\s+\w+|"
     r"aberta|compras)\b",
@@ -34,7 +36,11 @@ def _fold(text: str) -> str:
 
 def looks_like_c6(lines: list[Line]) -> bool:
     texts = [_fold(line.text.strip()) for line in lines]
-    has_title = any(text.endswith("transacoes") for text in texts)
+    joined = " ".join(texts)
+    # A notification banner can cover the "Transações" title; the bill tabs
+    # ("Fatura Atual" + "Últimas 3 faturas") identify the screen just as well.
+    has_title = (any(text.endswith("transacoes") for text in texts)
+                 or ("fatura atual" in joined and "ultimas 3 faturas" in joined))
     has_card = any(_CARD_LINE.match(line.text.strip()) for line in lines)
     has_date = any(_DATE_LINE.match(text) for text in texts)
     return has_title and has_card and has_date
@@ -111,12 +117,32 @@ def parse(lines: list[Line], reference_date: date | None = None,
     amount_cents: int | None = None
     amount_raw = ""
     skip_item = False
+    installment_number: int | None = None
+    installment_total: int | None = None
 
     def reset_item() -> None:
         nonlocal merchant_parts, raw_parts, confidences, amount_cents
-        nonlocal amount_raw, skip_item
+        nonlocal amount_raw, skip_item, installment_number, installment_total
         merchant_parts, raw_parts, confidences = [], [], []
         amount_cents, amount_raw, skip_item = None, "", False
+        installment_number, installment_total = None, None
+
+    def add_fragment(fragment: str) -> None:
+        nonlocal installment_number, installment_total, skip_item
+        match = _INSTALLMENT.search(fragment)
+        if match:
+            number, total = int(match.group(1)), int(match.group(2))
+            if 1 <= number <= total <= 120:
+                installment_number, installment_total = number, total
+            fragment = (fragment[:match.start()] + " "
+                        + fragment[match.end():])
+            fragment = re.sub(r"\s+", " ", fragment).strip(" -|:•·")
+        if not fragment:
+            return
+        merchant_parts.append(fragment)
+        raw_parts.append(fragment)
+        if _PAYMENT.search(fragment) or _CANCELLED.search(fragment):
+            skip_item = True
 
     def finish() -> None:
         merchant = _clean_merchant(" ".join(merchant_parts))
@@ -127,6 +153,8 @@ def parse(lines: list[Line], reference_date: date | None = None,
                 merchant=merchant,
                 amount_cents=amount_cents,
                 occurred_on=day.isoformat(),
+                installment_number=installment_number,
+                installment_total=installment_total,
                 currency=currency,
                 raw_line=" | ".join(raw_parts + ([amount_raw] if amount_raw else [])),
                 confidence=round(sum(confidences) / len(confidences), 3)
@@ -163,13 +191,15 @@ def parse(lines: list[Line], reference_date: date | None = None,
                 finish()
             amount_cents, amount_raw = money
             fragment = _merchant_text(line)
+            # The installment tag may sit in a box of its own or next to the
+            # amount; scan the whole line so neither layout loses it.
+            tag = _INSTALLMENT.search(text)
+            if tag and "parcela" not in _fold(fragment):
+                number, total = int(tag.group(1)), int(tag.group(2))
+                if 1 <= number <= total <= 120:
+                    installment_number, installment_total = number, total
             if fragment:
-                merchant_parts.append(fragment)
-                raw_parts.append(fragment)
-                if _PAYMENT.search(fragment):
-                    skip_item = True
-                if _CANCELLED.search(fragment):
-                    skip_item = True
+                add_fragment(fragment)
             else:
                 # Payment rows can have the amount with no merchant text left.
                 if _PAYMENT.search(text):
@@ -182,10 +212,7 @@ def parse(lines: list[Line], reference_date: date | None = None,
         if day is not None:
             fragment = _merchant_text(line)
             if fragment:
-                merchant_parts.append(fragment)
-                raw_parts.append(fragment)
-                if _PAYMENT.search(fragment) or _CANCELLED.search(fragment):
-                    skip_item = True
+                add_fragment(fragment)
                 if amount_cents is not None:
                     confidences.append(line.confidence)
 

@@ -42,7 +42,7 @@ def components(month: str, transactions, installment_rows,
     """The four totals shared by Summary and Overview."""
     # Negative rows are refunds/estornos; net them off the card total.
     card_cents = sum(tx["amount_cents"] for tx in transactions
-                     if not tx["is_subscription"])
+                     if not tx["is_subscription"] and not tx["installment_id"])
     installments = commitments.installment_totals(installment_rows, month)
     subscriptions = commitments.subscription_totals(subscription_rows)
     fixed = commitments.fixed_totals(fixed_rows)
@@ -101,7 +101,8 @@ def month_view(month: str | None = None, today: date | None = None) -> dict:
     cards = []
     for bank in all_banks:
         rows = [tx for tx in transactions if tx["bank"] == bank]
-        purchases = sum(tx["amount_cents"] for tx in rows)
+        purchases = sum(tx["amount_cents"] for tx in rows
+                        if not tx["installment_id"])
         installments_cents = sum(
             rollup.monthly_cents for rollup in rollups
             if rollup.bank.casefold() == bank.casefold())
@@ -116,7 +117,8 @@ def month_view(month: str | None = None, today: date | None = None) -> dict:
             "subscriptions_cents": subscriptions_cents,
             "total_cents": purchases + installments_cents,
             "count": sum(1 for tx in rows
-                         if tx["amount_cents"] > 0 and not tx["is_subscription"]),
+                         if tx["amount_cents"] > 0 and not tx["is_subscription"]
+                         and not tx["installment_id"]),
         })
     # Biggest bill first, then the biggest subscription-only bank.
     cards.sort(key=lambda card: (-card["total_cents"],
@@ -125,7 +127,7 @@ def month_view(month: str | None = None, today: date | None = None) -> dict:
 
     category_totals: dict[str, int] = {}
     for tx in transactions:
-        if tx["is_subscription"]:
+        if tx["is_subscription"] or tx["installment_id"]:
             continue
         category_totals[tx["category"]] = (
             category_totals.get(tx["category"], 0) + tx["amount_cents"])
@@ -202,7 +204,8 @@ def bill_total(bank: str, statement_month: str) -> int:
     paid is the number the Summary page shows for it.
     """
     purchases = sum(tx["amount_cents"] for tx in
-                    db.list_transactions(statement=statement_month, bank=bank))
+                    db.list_transactions(statement=statement_month, bank=bank)
+                    if not tx["installment_id"])
     installment_rows = db.list_installments()
     rollups = commitments.by_bank(installment_rows, (), month=statement_month)
     installments = sum(rollup.monthly_cents for rollup in rollups

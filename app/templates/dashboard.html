@@ -229,7 +229,7 @@
             </td>
             <td>{{ tx.occurred_on }}</td>
             <td title="{{ weekday_long(tx.occurred_on) }}">{{ weekday(tx.occurred_on) }}</td>
-            <td>{{ tx.merchant }}{% if tx.is_subscription %} <span class="badge">assinatura</span>{% endif %}{% if tx.verba_id %} <span class="badge">férias: {{ verba_names.get(tx.verba_id, '') }}</span>{% endif %}</td>
+            <td>{{ tx.merchant }}{% if tx.is_subscription %} <span class="badge">assinatura</span>{% endif %}{% if tx.installment_id %} <span class="badge">parcela</span>{% endif %}{% if tx.verba_id %} <span class="badge">férias: {{ verba_names.get(tx.verba_id, '') }}</span>{% endif %}</td>
             <td>{{ tx.category | cat }}</td>
             <td class="num {{ 'credit' if tx.amount_cents < 0 else 'debit' }}">{{ money(tx.amount_cents, tx.currency) }}</td>
             <td class="num">

@@ -51,6 +51,10 @@
 {% if tx.raw_line %}
 <p class="hint">Lido da captura como: <code>{{ tx.raw_line }}</code></p>
 {% endif %}
+{% if tx.installment_id %}
+<p class="hint">Vinculado a um plano de parcelas. A parcela atual fica no histórico com o selo
+“parcela” e é contada pelo plano na tela de Parcelas, não duas vezes.</p>
+{% endif %}
 
 <fieldset>
     <legend>Zona de risco</legend>

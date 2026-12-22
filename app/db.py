@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     bank          TEXT NOT NULL DEFAULT 'Inter',
     is_subscription INTEGER NOT NULL DEFAULT 0,
     subscription_id INTEGER REFERENCES subscriptions(id) ON DELETE SET NULL,
+    installment_id  INTEGER REFERENCES installments(id) ON DELETE SET NULL,
     notes         TEXT,
     import_id     INTEGER REFERENCES imports(id) ON DELETE SET NULL,
     raw_line      TEXT,
@@ -190,6 +191,7 @@ _ADDED_COLUMNS = [
     # The card a screenshot batch was read for, chosen before it is approved.
     ("imports", "card_bank", "TEXT"),
     ("transactions", "verba_id", "INTEGER REFERENCES verbas(id) ON DELETE SET NULL"),
+    ("transactions", "installment_id", "INTEGER REFERENCES installments(id) ON DELETE SET NULL"),
     ("transactions", "is_subscription", "INTEGER NOT NULL DEFAULT 0"),
     ("transactions", "subscription_id", "INTEGER REFERENCES subscriptions(id) ON DELETE SET NULL"),
     ("imports", "batch_id", "TEXT"),
@@ -419,13 +421,15 @@ def insert_transactions(rows: list[dict]) -> int:
     with connect() as conn:
         conn.executemany(
             "INSERT INTO transactions (occurred_on, occurred_time, merchant,"
-            " amount_cents, currency, category, bank, is_subscription, subscription_id, notes, import_id, raw_line,"
-            " created_at) VALUES (:occurred_on, :occurred_time, :merchant,"
-            " :amount_cents, :currency, :category, :bank, :is_subscription, :subscription_id, :notes, :import_id,"
-            " :raw_line, :created_at)",
+            " amount_cents, currency, category, bank, is_subscription, subscription_id,"
+            " installment_id, notes, import_id, raw_line, created_at)"
+            " VALUES (:occurred_on, :occurred_time, :merchant, :amount_cents,"
+            " :currency, :category, :bank, :is_subscription, :subscription_id,"
+            " :installment_id, :notes, :import_id, :raw_line, :created_at)",
             [{**r, "bank": r.get("bank") or "Inter",
               "is_subscription": int(bool(r.get("is_subscription"))),
               "subscription_id": r.get("subscription_id"),
+              "installment_id": r.get("installment_id"),
               "created_at": created}
              for r in rows],
         )
@@ -604,7 +608,7 @@ def spending_between(start: str, end: str, created_after: str | None = None) -> 
 def totals_by_category(statement: str | None = None,
                        bank: str | None = None) -> list[sqlite3.Row]:
     sql = ("SELECT category, COUNT(*) AS n, SUM(amount_cents) AS total"
-           " FROM transactions WHERE 1=1")
+           " FROM transactions WHERE installment_id IS NULL")
     params: list = []
     if statement:
         from . import statement as stmt
@@ -622,7 +626,7 @@ def totals_by_category(statement: str | None = None,
 
 def top_merchants(statement: str | None = None, limit: int = 5) -> list[sqlite3.Row]:
     sql = ("SELECT merchant, COUNT(*) AS n, SUM(amount_cents) AS total"
-           " FROM transactions WHERE amount_cents > 0")
+           " FROM transactions WHERE amount_cents > 0 AND installment_id IS NULL")
     params: list = []
     if statement:
         from . import statement as stmt
@@ -681,6 +685,8 @@ def update_installment(item_id: int, **fields) -> None:
 
 def delete_installment(item_id: int) -> None:
     with connect() as conn:
+        conn.execute("UPDATE transactions SET installment_id = NULL"
+                     " WHERE installment_id = ?", (item_id,))
         conn.execute("DELETE FROM installments WHERE id = ?", (item_id,))
 
 

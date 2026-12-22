@@ -251,21 +251,41 @@ Cartão final 6925
 Inclusão de Pagamento
 R$ 54,63
 Cartão final 1139
+14/09
+CEA SLS 439 ECPC
+SAO LUI Parcela 1 de 2
+R$ 59,99
+Cartão final 6925
 """
     c6_rows = parse_screenshot(
         as_boxes(c6_sample), reference_date=date(2026, 9, 16),
         today=date(2026, 9, 16), enabled_templates={"c6"})
-    c6_got = [(t.occurred_on, t.merchant, t.amount_cents, t.source_format, t.bank)
+    c6_got = [(t.occurred_on, t.merchant, t.amount_cents,
+               t.installment_number, t.installment_total, t.source_format, t.bank)
               for t in c6_rows]
     c6_expected = [
-        ("2026-09-13", "iFood", 3449, "c6", "C6"),
-        ("2026-09-12", "99", 1340, "c6", "C6"),
-        ("2026-09-12", "PAGUE MENOS 1442", 11599, "c6", "C6"),
+        ("2026-09-13", "iFood", 3449, None, None, "c6", "C6"),
+        ("2026-09-12", "99", 1340, None, None, "c6", "C6"),
+        ("2026-09-12", "PAGUE MENOS 1442", 11599, None, None, "c6", "C6"),
+        ("2026-09-14", "CEA SLS 439 ECPC SAO LUI", 5999, 1, 2, "c6", "C6"),
     ]
     ok = c6_got == c6_expected
     failures += 0 if ok else 1
-    print(f"  C6 layout, extra merchant line, skips declined/payment  "
+    print(f"  C6 layout, extra merchant, installment tag, skips declined/payment  "
           f"{'ok' if ok else f'FAILED: {c6_got!r}'}")
+
+    # A Telegram banner can cover the "Transações" title; the bill tabs and the
+    # card-suffix line still identify the C6 screen.
+    c6_covered = "\n".join(line for line in c6_sample.splitlines()
+                           if line.strip() != "Transações")
+    covered_rows = parse_screenshot(
+        as_boxes(c6_covered), reference_date=date(2026, 9, 16),
+        today=date(2026, 9, 16), enabled_templates={"c6"})
+    ok = (len(covered_rows) == 4
+          and all(row.source_format == "c6" for row in covered_rows))
+    failures += 0 if ok else 1
+    print(f"  title covered by banner still read as C6  "
+          f"{'ok' if ok else f'FAILED: {[(r.merchant, r.source_format) for r in covered_rows]!r}'}")
 
     print("\nItaú refunds/estornos")
     refund_sample = """\

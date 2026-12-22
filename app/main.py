@@ -270,8 +270,10 @@ def dashboard(request: Request):
                                         search=search, sort=sort,
                                         direction=direction, bank=bank,
                                         verba_id=selected_verba)
-    spending = sum(t["amount_cents"] for t in transactions if t["amount_cents"] > 0)
-    credits = sum(t["amount_cents"] for t in transactions if t["amount_cents"] < 0)
+    spending = sum(t["amount_cents"] for t in transactions
+                   if t["amount_cents"] > 0 and not t["installment_id"])
+    credits = sum(t["amount_cents"] for t in transactions
+                  if t["amount_cents"] < 0 and not t["installment_id"])
 
     from urllib.parse import urlencode
     filters = {"statement": selected_statement, "category": category,
@@ -294,6 +296,8 @@ def dashboard(request: Request):
     from collections import defaultdict
     grouped_totals = defaultdict(lambda: {"n": 0, "total": 0})
     for tx in transactions:
+        if tx["installment_id"]:
+            continue
         grouped_totals[tx["category"]]["n"] += 1
         grouped_totals[tx["category"]]["total"] += tx["amount_cents"]
     category_totals = [dict(category=name, **values)
@@ -817,6 +821,9 @@ async def save_batch(request: Request, batch_id: str):
             # A checked row's date was reviewed on this form; compare the
             # submitted date as confirmed even if OCR originally guessed it.
             "date_source": "confirmed",
+            "installment_id": None,
+            "installment_number": (int(inst_no) if (inst_no := (form.get(f"installment_number_{position}") or "").strip()).isdigit() else None),
+            "installment_total": (int(inst_total) if (inst_total := (form.get(f"installment_total_{position}") or "").strip()).isdigit() else None),
         })
 
     groups: dict[object, list[dict]] = defaultdict(list)
@@ -843,6 +850,12 @@ async def save_batch(request: Request, batch_id: str):
                 categorize_mod.learn(row["merchant"], row["category"])
             row.pop("suggested", None)
             row.pop("date_source", None)
+            number = row.pop("installment_number", None)
+            total = row.pop("installment_total", None)
+            if number and total and row["amount_cents"] > 0 and not row["is_subscription"]:
+                row["installment_id"] = ingest.ensure_installment_plan(
+                    row["merchant"], row["amount_cents"], number, total,
+                    row["bank"], row["occurred_on"])
             rows.append(row)
 
     saved = db.insert_transactions(rows)
@@ -1736,7 +1749,7 @@ def summary_page(request: Request):
     # Net card spending per bank: refunds/estornos (negative rows) reduce it.
     card_spending_by_bank = {
         bank_name: sum(t["amount_cents"] for t in transactions
-                       if t["bank"] == bank_name)
+                       if t["bank"] == bank_name and not t["installment_id"])
         for bank_name in card_banks
     }
     subscription_spending_by_bank = {
@@ -1747,7 +1760,8 @@ def summary_page(request: Request):
     }
     card_counts = {
         bank_name: sum(1 for t in transactions
-                       if t["amount_cents"] > 0 and t["bank"] == bank_name)
+                       if t["amount_cents"] > 0 and t["bank"] == bank_name
+                       and not t["installment_id"])
         for bank_name in card_banks
     }
     statement_periods = {
@@ -1784,7 +1798,7 @@ def summary_page(request: Request):
     category_totals = {}
     merchant_totals = {}
     for tx in transactions:
-        if tx["is_subscription"]:
+        if tx["is_subscription"] or tx["installment_id"]:
             continue
         category_totals[tx["category"]] = (
             category_totals.get(tx["category"], 0) + tx["amount_cents"])
@@ -1869,7 +1883,7 @@ def overview_page(request: Request):
     for bill_month in recent_months:
         period_rows = db.list_transactions(statement=bill_month)
         positive = sum(row["amount_cents"] for row in period_rows
-                       if row["amount_cents"] > 0)
+                       if row["amount_cents"] > 0 and not row["installment_id"])
         spending_history.append({
             "month": bill_month,
             "total": positive,
@@ -1927,7 +1941,8 @@ def overview_page(request: Request):
     has_month_data = bool(transactions or installment_totals["due_count"]
                           or parts["subscriptions"]["count"] or parts["fixed"]["count"])
     regular_card_count = sum(1 for row in transactions
-                             if row["amount_cents"] > 0 and not row["is_subscription"])
+                             if row["amount_cents"] > 0 and not row["is_subscription"]
+                             and not row["installment_id"])
     component_widths = {}
     if parts["monthly_total"] > 0:
         for key, value in (

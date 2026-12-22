@@ -24,7 +24,7 @@
     </form>
 </fieldset>
 <p>Lemos {{ records|length }} arquivo(s) e encontramos {{ rows|length }} compra(s).
-Nada abaixo está na sua lista de gastos ainda. Mantenha cobranças regulares como despesas, ou marque uma cobrança como assinatura. Cobranças marcadas como assinatura ficam no histórico e na conferência de fatura, mas saem dos gastos regulares. Assinaturas novas ficam sem vínculo até você revisar na página de Assinaturas.</p>
+Nada abaixo está na sua lista de gastos ainda. Mantenha cobranças regulares como despesas, ou marque uma cobrança como assinatura. Cobranças marcadas como assinatura ficam no histórico e na conferência de fatura, mas saem dos gastos regulares. Assinaturas novas ficam sem vínculo até você revisar na página de Assinaturas. Linhas com <b>Parcela X de Y</b> criam o plano na tela de Parcelas automaticamente; a parcela atual aparece nos gastos com o selo “parcela” e não é contada duas vezes.</p>
 
 {% if blocked %}
 <div class="alert">
@@ -80,6 +80,7 @@ Nada abaixo está na sua lista de gastos ainda. Mantenha cobranças regulares co
                 {% if locked %}<br><span class="badge dup">duplicado</span>{% endif %}
                 {% if warn %}<br><span class="badge warn">talvez duplicado</span>{% endif %}
                 {% if needs_date %}<br><span class="badge warn">conferir data</span>{% endif %}
+                {% if row.installment_number and row.installment_total %}<br><span class="badge">Parcela {{ row.installment_number }} de {{ row.installment_total }}</span>{% endif %}
             </td>
             <td><input class="date" type="date" name="date_{{ i }}" value="{{ row.occurred_on }}"></td>
             <td><input class="time" type="time" name="time_{{ i }}" value="{{ row.occurred_time or '' }}"></td>
@@ -144,6 +145,8 @@ Nada abaixo está na sua lista de gastos ainda. Mantenha cobranças regulares co
         <input type="hidden" name="currency_{{ i }}" value="{{ row.currency }}">
         <input type="hidden" name="import_{{ i }}" value="{{ row.import_id }}">
         <input type="hidden" name="date_source_{{ i }}" value="{{ row.date_source }}">
+        <input type="hidden" name="installment_number_{{ i }}" value="{{ row.installment_number or '' }}">
+        <input type="hidden" name="installment_total_{{ i }}" value="{{ row.installment_total or '' }}">
     {% endfor %}
 
     {# Blank rows for anything the reader missed entirely. #}

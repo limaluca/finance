@@ -56,6 +56,12 @@ Notes:
   automatically (the reply shows `Cartão detectado: C6`). A Wallet or generic
   screenshot has no bank in it, so the approval page asks you to choose the card.
 - Albums become one batch with one review link.
+- **Installments (C6):** a line like `Parcela 1 de 2 · R$ 59,99` keeps the
+  installment as a normal expense tagged `parcela` and, when saved, creates the
+  plan in **Parcelas** automatically (2x R$ 59,99 starting in that bill's month).
+  The linked adjustment is excluded from purchase totals, so the bill counts it
+  once. Next month's `Parcela 2 de 2` reuses the same plan instead of creating a
+  second one.
 - Preview rows are marked `+` new, `=` already saved, `~` OCR-variant. In the
   approval screen, `=` rows are locked and `~` rows start unchecked, so you only
   save what you confirm.

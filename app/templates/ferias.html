@@ -152,8 +152,6 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
 {% else %}
 <p class="muted">Nenhuma reserva de férias criada ainda. Crie a primeira acima.</p>
 {% endif %}
-{% endblock %}
-
 <script>
 function feriaBoxes(id) {
     return document.querySelectorAll('#feria-form-' + id + ' input[name="tx_ids"]');
@@ -175,5 +173,6 @@ function feriaTick(id, state) {
     feriaCount(id);
 }
 </script>
+{% endblock %}
 
 {% block status %}{{ verbas|length }} reserva(s) de férias{% endblock %}

@@ -1,6 +1,24 @@
 # Codebase Conventions
 
-Last reviewed: 2026-12-07
+Last reviewed: 2026-12-22
+
+## Development workflow (required)
+
+Every bug fix, improvement or enhancement follows these steps before it is
+released to the user:
+
+1. Make the change without touching the live personal database; automated checks
+   run against disposable temporary databases.
+2. Add or update an executable regression check for the changed behavior in the
+   matching `tools/check_*.py` suite. The new check should fail without the fix.
+3. For templates and UI scripts, verify the rendered page contains the markup and
+   script, then exercise the interaction itself in a browser (click the buttons
+   and checkboxes, confirm the state changes and check the console for errors). A
+   substring check alone is not enough when JavaScript is involved.
+4. Run `./bin/finance check` and require every suite to pass.
+5. Restart the app (`./bin/finance restart`; restart the bot too when it is
+   affected) and verify the live page or endpoint.
+6. Only then report the change as ready, stating what was tested.
 
 ## Structure and architecture
 

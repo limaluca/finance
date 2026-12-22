@@ -129,6 +129,8 @@ def run() -> int:
                 _tx("Itaú", "2026-12-03", "Estorno", -3000),
             ])
             reminders = reporting.bill_reminders(today)
+            check("only the next unpaid bill per card is listed",
+                  len(reminders) == len({r["bank"] for r in reminders}), str(reminders))
             itau = [r for r in reminders if r["bank"] == "Itaú" and r["statement"] == "2026-12"]
             check("Itaú's December bill is due today and listed",
                   len(itau) == 1 and itau[0]["status"] == "today"

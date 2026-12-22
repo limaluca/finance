@@ -48,10 +48,10 @@ Saving a batch with no card is refused.
 
 ## Bill reminders
 
-Spending and Summary show **Faturas para pagar**: for each card, its two oldest
-unpaid bills with a total, from 45 days ago onwards. Each row shows the due date,
-whether it is overdue, today or upcoming, the amount and a **marcar como paga**
-button.
+Spending and Summary show **Faturas para pagar**: for each card, only its next
+unpaid bill with a total (the nearest due date, from 45 days ago onwards). Paid
+bills disappear from the list. Each row shows the due date, whether it is
+overdue, today or upcoming, the amount and a **marcar como paga** button.
 
 - The amount is the bill total used everywhere else in the app: net purchases of
   the cycle plus the installments due in that month. Subscriptions are not part

@@ -213,15 +213,14 @@ def bill_total(bank: str, statement_month: str) -> int:
     return purchases + installments
 
 
-SHOWN_PER_BANK = 2
+SHOWN_PER_BANK = 1
 
 
 def bill_reminders(today: date | None = None) -> list[dict]:
     """The next card bills to pay, oldest first.
 
-    For each card: unpaid bills with a total, due within the last 45 days or
-    later. Two per card at most, so an overdue bill and the next one are both
-    visible without listing the whole year.
+    For each card: only its next unpaid bill with a total, due within the last
+    45 days or later. Paid bills are dropped, so this stays one line per card.
     """
     today = today or date.today()
     reminders: list[dict] = []

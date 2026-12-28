@@ -202,6 +202,16 @@ def _redirect(path: str, notice: str | None = None, error: str | None = None):
     return RedirectResponse(path, status_code=303)
 
 
+def _return_to(raw: str | None, fallback: str = "/") -> str:
+    """A safe local path to return to, never an external redirect."""
+    value = (raw or "").strip()
+    if (value.startswith("/") and not value.startswith("//")
+            and not value.startswith("/\\")
+            and "\r" not in value and "\n" not in value):
+        return value
+    return fallback
+
+
 def _all_categories() -> list[str]:
     """Every category that can be assigned, for the add and edit pickers."""
     return sorted(set(categorize_mod.CATEGORIES) | set(db.known_categories()))
@@ -1132,7 +1142,8 @@ def edit_transaction_form(request: Request, tx_id: int):
     if tx["bank"] not in transaction_banks:
         transaction_banks.append(tx["bank"])
     return _render(request, "edit.html", tx=tx, all_categories=_all_categories(),
-                   card_banks=transaction_banks, verbas=db.list_verbas())
+                   card_banks=transaction_banks, verbas=db.list_verbas(),
+                   return_to=_return_to(request.query_params.get("return_to")))
 
 
 @app.post("/transactions/{tx_id}/edit")
@@ -1142,11 +1153,14 @@ async def edit_transaction(request: Request, tx_id: int):
         return _redirect("/", error="Esse lançamento não existe mais.")
 
     form = await request.form()
+    return_to = _return_to(form.get("return_to"))
     merchant = merchants.canonical((form.get("merchant") or "").strip())
     amount_cents = parsing.parse_money_input(form.get("amount") or "")
     occurred_on = parsing.parse_date_input(form.get("date") or "")
     if not merchant or amount_cents is None or not occurred_on:
-        return _redirect(f"/transactions/{tx_id}/edit",
+        from urllib.parse import quote
+        back = f"/transactions/{tx_id}/edit?return_to={quote(return_to, safe='')}"
+        return _redirect(back,
                          error="Estabelecimento, valor e data são obrigatórios.")
 
     category = (form.get("category") or "").strip() or categorize_mod.OTHER
@@ -1172,7 +1186,7 @@ async def edit_transaction(request: Request, tx_id: int):
     )
     if category != tx["category"]:
         categorize_mod.learn(merchant, category)
-    return _redirect("/", notice="Lançamento atualizado.")
+    return _redirect(return_to, notice="Lançamento atualizado.")
 
 
 @app.post("/transactions/{tx_id}/delete")

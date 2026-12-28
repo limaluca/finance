@@ -715,3 +715,38 @@ details.bank-edit > summary { padding: 2px 8px; font-size: 11px; }
     .menubar a { font-size: 11px; padding: 5px 9px; }
     .monthbar a, .monthbar .current { padding: 5px 10px; }
 }
+
+/* --- summary balance and table polish -------------------------------- */
+
+.summary-card-row {
+    gap: 12px;
+    grid-template-columns: 1.05fr 1.45fr repeat(3, minmax(0, 1fr));
+}
+.summary-card-row .card .label { letter-spacing: 0.04em; line-height: 1.4; }
+table.grid td { vertical-align: middle; }
+.meter { width: 76px; }
+table.grid .meter { width: 58px; }
+.meter.wide { width: 140px; }
+.meter-label { display: inline-block; vertical-align: middle; }
+.statusbar {
+    align-items: center;
+    border-top: 1px solid #E7DFD5;
+    color: #8A7768;
+    font-size: 11px;
+    gap: 8px;
+    margin-top: 18px;
+    padding-top: 12px;
+}
+.statusbar span { flex: 0 0 auto; padding: 2px 0; }
+.statusbar span:first-child { flex: 1 1 auto; }
+.statusbar .status-meta {
+    background: #F0EBE5;
+    border-radius: 999px;
+    color: #7D6B5D;
+    font-size: 10px;
+    letter-spacing: 0.03em;
+    padding: 3px 10px;
+}
+
+.summary-card-row .card .value { font-size: 20px; white-space: nowrap; }
+.summary-card-row .card.big .value { font-size: 22px; }

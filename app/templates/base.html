@@ -43,8 +43,7 @@
     {% block statusbar %}
     <div class="statusbar">
         <span>{% block status %}Pronto{% endblock %}</span>
-        <span>{{ currency_symbol() }}</span>
-        <span>Local</span>
+        <span class="status-meta">{{ currency_symbol() }} &middot; Local</span>
     </div>
     {% endblock %}
 </div>

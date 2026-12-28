@@ -255,7 +255,7 @@
             <td>{{ tx.category | cat }}</td>
             <td class="num {{ 'credit' if tx.amount_cents < 0 else 'debit' }}">{{ money(tx.amount_cents, tx.currency) }}</td>
             <td class="num">
-                <a href="/transactions/{{ tx.id }}/edit">editar</a>
+                <a class="row-action" href="/transactions/{{ tx.id }}/edit?return_to={{ return_to | urlencode }}">editar</a>
             </td>
         </tr>
     {% endfor %}
@@ -284,7 +284,7 @@
                 <td>{{ tx.bank }}</td>
                 <td>{{ tx.category | cat }}</td>
                 <td class="num">{{ money(tx.amount_cents, tx.currency) }}</td>
-                <td class="num"><a class="row-action" href="/transactions/{{ tx.id }}/edit">editar</a></td>
+                <td class="num"><a class="row-action" href="/transactions/{{ tx.id }}/edit?return_to={{ return_to | urlencode }}">editar</a></td>
             </tr>
         {% endfor %}
         </tbody>

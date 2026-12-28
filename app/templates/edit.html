@@ -3,10 +3,12 @@
 {% block window %}Editar lançamento #{{ tx.id }}{% endblock %}
 
 {% block content %}
+<p class="page-back"><a class="button-secondary back-button" href="{{ return_to }}">&larr; Voltar para Gastos</a></p>
 <h1>Editar lançamento</h1>
 <fieldset>
     <legend>Detalhes</legend>
     <form method="post" action="/transactions/{{ tx.id }}/edit">
+        <input type="hidden" name="return_to" value="{{ return_to }}">
         <div class="form-row">
             <label>Data <input type="date" name="date" value="{{ tx.occurred_on }}" required></label>
             <label>Hora <input type="time" name="time" value="{{ tx.occurred_time or '' }}"></label>
@@ -39,7 +41,7 @@
         </div>
         <p>
             <button type="submit">Salvar alterações</button>
-            <a class="button-secondary" href="/">Cancelar</a>
+            <a class="button-secondary" href="{{ return_to }}">Cancelar e voltar</a>
         </p>
     </form>
 </fieldset>

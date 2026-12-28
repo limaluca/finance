@@ -16,8 +16,8 @@
 </p>
 
 <div class="monthbar">
-    <a href="/summary?month={{ prev_month }}">&laquo; {{ prev_month }}</a>
-    <span class="current">{{ month }}</span>
+    <a href="/summary?month={{ prev_month }}">&laquo; {{ month_title(prev_month) }}</a>
+    <span class="current">{{ month_title(month) }}</span>
     <a href="/summary?month={{ next_month }}">{{ month_title(next_month) }} &raquo;</a>
     {% if not is_current_month %}<a href="/summary"><b>voltar para este mês</b></a>{% endif %}
     <span class="spacer"></span>
@@ -42,13 +42,13 @@
     <a class="card" href="/?statement={{ statement_month }}&amp;bank={{ bank | urlencode }}">
         <span class="label">Fatura {{ bank }} &mdash; {{ statement_month }}</span>
         <span class="value">{{ money(main_total if bank == main_bank else card_spending_by_bank[bank]) }}</span>
-        <span class="label">{{ card_counts[bank] }} operações &middot; compras {{ money(card_spending_by_bank[bank]) }}</span>
+        <span class="label">{{ card_counts[bank] }} operações &middot; compras <span class="nowrap">{{ money(card_spending_by_bank[bank]) }}</span></span>
         <span class="label">{{ statement_periods[bank] }}</span>
         {% if bank == main_bank and main_installments %}
-        <span class="label">Inclui {{ money(main_installments) }} em parcelas</span>
+        <span class="label">Inclui <span class="nowrap">{{ money(main_installments) }} em parcelas</span></span>
         {% endif %}
         {% if bank == main_bank and main_subscriptions %}
-        <span class="label">Inclui {{ money(main_subscriptions) }} em assinaturas</span>
+        <span class="label">Inclui <span class="nowrap">{{ money(main_subscriptions) }} em assinaturas</span></span>
         {% endif %}
         {% if bank_bill_totals[bank] is not none %}
         {% set difference = bank_bill_totals[bank] - (main_total if bank == main_bank else card_spending_by_bank[bank]) %}
@@ -87,7 +87,7 @@
             <td><b>Gastos no cartão</b> <span class="muted">{{ card_count }} cobrança(s) das faturas abertas; {{ money(subscription_spending_by_bank.values() | sum) }} em cobrança(s) marcadas como assinatura são contadas abaixo.</span></td>
             <td class="num">{{ money(card_expenses_for_total) }}</td>
             <td>{{ share(card_expenses_for_total, monthly_total) }}</td>
-            <td class="num">{% for bank in summary_banks %}<a href="/?statement={{ statement_month }}&amp;bank={{ bank | urlencode }}">{{ bank }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</td>
+            <td class="num">{% for bank in summary_banks %}<a class="row-action" href="/?statement={{ statement_month }}&amp;bank={{ bank | urlencode }}">{{ bank }}</a>{% if not loop.last %} {% endif %}{% endfor %}</td>
         </tr>
         <tr>
             <td><b>Parcelas</b> <span class="muted">{{ installments.due_count }} plano(s) no mês</span></td>

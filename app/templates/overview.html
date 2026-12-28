@@ -20,6 +20,8 @@
 
 <p class="hint">Os gastos no cartão usam a fatura <b>{{ statement_month }}</b> e o ciclo de fatura de cada banco. Os demais valores usam o mês de referência escolhido. {% for bank in card_banks %}{{ bank }} fecha dia {{ cutoff_days[bank] }} · {{ statement_periods[bank] }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
 
+{% include "_money_flow.html" %}
+
 <section class="overview-section" id="month-total">
     <h2>1. Total do mês</h2>
     {% if has_month_data %}

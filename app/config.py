@@ -55,6 +55,10 @@ CURRENCY_SYMBOLS = {"BRL": "R$", "USD": "$", "EUR": "€", "GBP": "£"}
 MAX_UPLOAD_BYTES = int(os.environ.get("FINANCE_MAX_UPLOAD_BYTES", 20 * 1024 * 1024))
 ALLOWED_IMAGE_TYPES = {"image/png", "image/jpeg", "image/webp", "image/heic", "image/heif"}
 
+# Visual style of the app's web interface. The user can switch it in
+# Configurações; this env var only decides the default before a choice is saved.
+DEFAULT_APP_THEME = os.environ.get("FINANCE_APP_THEME", "calm").strip().lower()
+
 # Visual style of the Telegram summary card: win98, terminal, editorial,
 # dashboard or receipt. See `app/cardstyles.py`.
 CARD_STYLE = os.environ.get("FINANCE_CARD_STYLE", "win98").strip().lower()

@@ -83,7 +83,15 @@ does not invent card purchases.
 None of `data/` is committed. Copy that folder if you want the same numbers on
 another machine; otherwise start from a fresh clone and re-import.
 
-### 5. Check it is working
+### 5. Themes and money flow
+
+Choose **Calm**, **Pixel** or **Windows 98** in **Configurações → Tema do app**.
+The choice is stored in the local database and becomes the default on later visits.
+`FINANCE_APP_THEME` (`calm` by default) sets the starting theme before a choice is saved.
+**Visão geral** opens with a **Fluxo do mês** diagram showing income, spending,
+monthly leftover and the spending categories/commitments, themed with the rest of the app.
+
+### 6. Check it is working
 
 ```bash
 finance status          # or bin/finance status

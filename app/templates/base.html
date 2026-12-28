@@ -1,10 +1,14 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-theme="{{ app_theme }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Minhas finanças{% endblock %} - Gerenciador de finanças pessoais</title>
     <link rel="stylesheet" href="/static/style.css?v={{ style_version() }}">
+    {% set theme_css = theme_stylesheet(app_theme) %}
+    {% if theme_css %}
+    <link rel="stylesheet" href="/static/{{ theme_css }}?v={{ theme_version(app_theme) }}">
+    {% endif %}
 </head>
 <body>
 <div class="window">

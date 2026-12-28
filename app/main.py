@@ -22,7 +22,8 @@ from starlette.datastructures import UploadFile
 
 from . import categorize as categorize_mod
 from . import (budget, commitments, config, csv_io, db, dedupe, i18n, ingest,
-               merchants, ocr, itau_parser, parsing, statement)
+               merchants, ocr, itau_parser, parsing, statement, themes)
+from . import flow as flow_mod
 from .ingest import (UPLOAD_TEMPLATES, UPLOAD_TEMPLATES_SETTING,
                      enabled_upload_templates)
 from . import reporting
@@ -77,12 +78,23 @@ def month_title(year_month: str) -> str:
     return f"{i18n.month_name(value.month).capitalize()} de {value.year}"
 
 
-def style_version() -> str:
-    """Stamp for the stylesheet URL, so an edited style.css is never cached."""
+def _asset_version(path: Path) -> str:
     try:
-        return str(int((BASE_DIR / "static/style.css").stat().st_mtime))
+        return str(int(path.stat().st_mtime))
     except OSError:
         return "0"
+
+
+def style_version() -> str:
+    """Stamp for the stylesheet URL, so an edited style.css is never cached."""
+    return _asset_version(BASE_DIR / "static/style.css")
+
+
+def theme_version(theme: str) -> str:
+    stylesheet = themes.theme_stylesheet(theme)
+    if not stylesheet:
+        return style_version()
+    return _asset_version(BASE_DIR / "static" / stylesheet)
 
 
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
@@ -99,6 +111,8 @@ templates.env.globals.update(
     weekday=weekday_short,
     weekday_long=weekday_long,
     style_version=style_version,
+    theme_version=theme_version,
+    theme_stylesheet=themes.theme_stylesheet,
     bill_month=statement.statement_for_date,
     month_title=month_title,
 )
@@ -172,6 +186,7 @@ async def _startup() -> None:
 def _render(request: Request, template: str, **context) -> HTMLResponse:
     context.setdefault("notice", request.query_params.get("notice"))
     context.setdefault("error", request.query_params.get("error"))
+    context.setdefault("app_theme", themes.current_theme())
     return templates.TemplateResponse(request, template, context)
 
 
@@ -497,6 +512,7 @@ def settings_page(request: Request):
                    rules=db.list_merchant_rules(),
                    upload_templates=enabled_upload_templates(),
                    available_upload_templates=UPLOAD_TEMPLATES,
+                   theme_choices=themes.theme_choices(),
                    overview_income_cents=(int(income_setting["value"])
                                           if income_setting else None),
                    overview_savings_cents=(int(savings_setting["value"])
@@ -505,6 +521,16 @@ def settings_page(request: Request):
                                              if savings_setting else None),
                    all_categories=_all_categories(),
                    currency=config.CURRENCY, date_order=config.DATE_ORDER)
+
+
+@app.post("/settings/theme")
+async def save_theme_setting(request: Request):
+    form = await request.form()
+    saved = themes.save_theme(form.get("theme"))
+    if not saved:
+        return _redirect("/settings", error="Escolha um tema válido.")
+    label = next(item["label"] for item in themes.THEMES if item["id"] == saved)
+    return _redirect("/settings", notice=f"Tema do app: {label}.")
 
 
 @app.post("/settings/overview")
@@ -1971,6 +1997,7 @@ def overview_page(request: Request):
     savings_record = db.get_setting_record(OVERVIEW_SAVINGS_KEY)
     income_cents = int(income_record["value"]) if income_record else None
     savings_cents = int(savings_record["value"]) if savings_record else None
+    flow_data = flow_mod.build_flow(parts, transactions, income_cents)
     margin_cents = (income_cents - parts["monthly_total"]
                     if income_cents is not None else None)
     has_month_data = bool(transactions or installment_totals["due_count"]
@@ -2016,6 +2043,7 @@ def overview_page(request: Request):
         spending_history=spending_history,
         income_cents=income_cents,
         margin_cents=margin_cents,
+        flow=flow_data,
         savings_cents=savings_cents,
         savings_updated=(savings_record["updated_at"] if savings_record else None),
     )

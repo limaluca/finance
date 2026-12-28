@@ -31,7 +31,7 @@ def _logical_db_hash(path: Path) -> str:
 def run() -> int:
     from starlette.requests import Request
 
-    from app import config, db, main
+    from app import config, db, flow as flow_mod, main
 
     checks = 0
     failures = 0
@@ -136,6 +136,19 @@ def run() -> int:
                   saved.status_code == 303 and "R$ 5.000,00" in updated_text
                   and "R$ 12.345,67" in updated_text)
             check("income margin uses Summary total", "R$ 4.676,00" in updated_text)
+            check("Overview shows the money flow with income, expenses and leftover",
+                  'id="money-flow"' in updated_text
+                  and '<svg class="flow-svg"' in updated_text
+                  and "Sobra do mês" in updated_text
+                  and "R$ 5.000,00" in updated_text
+                  and "R$ 324,00" in updated_text
+                  and "R$ 4.676,00" in updated_text
+                  and "Ver valores do fluxo" in updated_text)
+            check("flow branches list categories and commitments",
+                  "Alimentação" in updated_text
+                  and "Parcelas" in updated_text
+                  and "Assinaturas" in updated_text
+                  and "Despesas fixas" in updated_text)
 
             invalid = asyncio.run(main.save_overview_settings(make_request(
                 "/settings/overview", form={
@@ -155,6 +168,44 @@ def run() -> int:
             cleared = main.overview_page(make_request("/overview", f"month={month}")).body.decode()
             check("cleared settings show empty messages",
                   "Defina sua renda em" in cleared and "Adicione sua poupança em" in cleared)
+            check("without income the flow starts at the month total",
+                  "Total do mês" in cleared and "Sem renda definida" in cleared
+                  and "Sobra do mês" not in cleared)
+
+            def parts(card=0, inst=0, sub=0, fixed=0):
+                return {"card_expenses_for_total": card,
+                        "installments": {"monthly_cents": inst},
+                        "subscriptions": {"monthly_cents": sub},
+                        "fixed": {"monthly_cents": fixed},
+                        "monthly_total": card + inst + sub + fixed}
+
+            empty_flow = flow_mod.build_flow(parts(), [], None)
+            check("an empty month has a truthful flow empty state",
+                  empty_flow["empty"] is True)
+            income_only = flow_mod.build_flow(parts(), [], 500000)
+            check("income without spending shows no fake expense branches",
+                  income_only["only_income"] is True and not income_only["branches"])
+            over = flow_mod.build_flow(parts(card=10000), [], 5000)
+            check("spending above income warns instead of drawing negative savings",
+                  over["over_cents"] == 5000 and over["saved"] is None
+                  and over["over_text"] == "R$ 50,00")
+            no_income = flow_mod.build_flow(parts(card=8000, fixed=2000), [], None)
+            check("no income starts from the month total",
+                  no_income["has_income"] is False
+                  and no_income["source"]["label"] == "Total do mês"
+                  and no_income["expenses"]["amount_cents"] == 10000)
+            category_txs = [
+                {"category": f"Category {index}", "amount_cents": (9 - index) * 100,
+                 "installment_id": None, "is_subscription": 0}
+                for index in range(8)
+            ]
+            grouped = flow_mod.build_flow(parts(card=sum(t["amount_cents"] for t in category_txs)),
+                                          category_txs, 100000)
+            labels = [branch["label"] for branch in grouped["branches"]]
+            check("extra categories fold into Outros (cartão)",
+                  len(grouped["branches"]) == 7
+                  and "Outros (cartão)" in labels
+                  and sum(branch["cents"] for branch in grouped["branches"]) == 4400)
             print(f"  temporary-database page load: {elapsed_ms:.1f} ms")
     except Exception as exc:
         failures += 1

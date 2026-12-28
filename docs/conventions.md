@@ -1,6 +1,6 @@
 # Codebase Conventions
 
-Last reviewed: 2026-12-22
+Last reviewed: 2026-12-28
 
 ## Development workflow (required)
 
@@ -45,8 +45,14 @@ released to the user:
   `app/commitments.py`; statement-cycle mapping is in `app/statement.py`; the
   spending limit is in `app/budget.py`.
 - Business rules should remain in focused modules (for example, duplicate matching
-  in `app/dedupe.py`); SQL and database access belong in `app/db.py`; rendering
-  belongs in Jinja templates and `app/static/style.css`.
+  in `app/dedupe.py`, money-flow layout in `app/flow.py`, theme selection and
+  validation in `app/themes.py`); SQL and database access belong in `app/db.py`;
+  rendering belongs in Jinja templates and `app/static/style.css` / `app/static/themes/`.
+- The web app has three selectable themes stored in the existing `settings` table
+  (`app_theme`): `calm` (default), `pixel`, and `win2001`. `style.css` holds shared
+  structure and CSS tokens whose defaults reproduce Windows 2001; `themes/calm.css`
+  and `themes/pixel.css` override tokens (and a few structural rules). Keep new UI
+  components token-driven so all three themes stay usable.
 
 ## Data and boundaries
 
@@ -105,7 +111,9 @@ released to the user:
 - `/overview` reuses the four-part Summary calculation and renders its compact
   proof-of-concept view in `app/templates/overview.html`. Its optional income and
   savings values are stored in `settings`, edited from Settings, and displayed in
-  integer-cent formatting.
+  integer-cent formatting. Its `Fluxo do mês` section comes from `app/flow.py`:
+  income → expenses + monthly leftover → card categories, installments,
+  subscriptions and fixed expenses; without income it starts at the month total.
 - `/installments` uses `commitments.plans` and
   `commitments.installment_totals` for status, current installment, remaining
   count, and remaining value. Plans are anchored by `first_month` and

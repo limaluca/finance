@@ -7,6 +7,29 @@
 <p class="hint">Cada cartão tem seu <b>dia de fechamento</b> (último dia de compras da fatura) e seu <b>dia de vencimento</b> (quando você paga). Gastos, revisão de capturas, parcelas e lembretes de fatura usam esses dias. Renomeie um banco para atualizar os registros ligados.</p>
 
 <fieldset>
+    <legend>Tema do app</legend>
+    <p class="hint">A aparência de todas as telas. A escolha fica salva e passa a ser o tema padrão nas próximas visitas.</p>
+    <form method="post" action="/settings/theme">
+        <div class="theme-picker">
+            {% for theme in theme_choices %}
+            <label class="theme-option {{ 'active' if theme.active }}">
+                <input type="radio" name="theme" value="{{ theme.id }}"
+                       {% if theme.active %}checked{% endif %}>
+                <span class="theme-swatches">
+                    {% for color in theme.swatches %}
+                    <span class="theme-swatch" style="background: {{ color }}"></span>
+                    {% endfor %}
+                </span>
+                <b>{{ theme.label }}</b>
+                <span class="theme-description">{{ theme.description }}</span>
+            </label>
+            {% endfor %}
+        </div>
+        <p><button type="submit">Aplicar tema</button></p>
+    </form>
+</fieldset>
+
+<fieldset>
     <legend>Valores da visão geral</legend>
     <p class="hint">A renda vale para todos os meses. Deixe em branco para limpar. Os valores ficam na moeda do app.</p>
     <form method="post" action="/settings/overview" class="form-row">

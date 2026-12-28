@@ -1,0 +1,101 @@
+{% if flow %}
+<section class="overview-section" id="money-flow">
+    <h2>Fluxo do mês &mdash; {{ month_title(month) }}</h2>
+    {% if flow.empty %}
+    <p class="flow-empty">Sem renda ou despesas registradas para mostrar o fluxo neste mês.</p>
+    {% else %}
+    {% if flow.over_cents %}
+    <div class="alert">
+        <b>As despesas passam da renda em {{ money(flow.over_cents) }}.</b>
+        O fluxo mostra para onde o dinheiro foi neste mês.
+    </div>
+    {% endif %}
+    <div class="flow-card">
+        {% if flow.expenses %}
+        <div class="flow-scroll">
+            <svg class="flow-svg" viewBox="0 0 {{ flow.width }} {{ flow.height }}"
+                 role="img" aria-labelledby="flow-title flow-desc"
+                 preserveAspectRatio="xMidYMid meet">
+                <title id="flow-title">Fluxo do mês de {{ month_title(month) }}</title>
+                <desc id="flow-desc">{{ flow.source.label }} {{ flow.source.amount_text }}:
+                    despesas {{ flow.expenses.amount_text }} ({{ flow.expenses.percent_text }}){% if flow.saved %},
+                    sobra do mês {{ flow.saved.amount_text }} ({{ flow.saved.percent_text }}){% endif %}.
+                    As despesas se dividem em {% for branch in flow.branches %}{{ branch.label }} {{ branch.amount_text }} ({{ branch.percent_text }}){% if not loop.last %}; {% endif %}{% endfor %}.</desc>
+                {% for ribbon in flow.ribbons %}
+                <path class="flow-ribbon flow-ribbon-{{ ribbon.kind }}"{% if ribbon.inline %} style="{{ ribbon.inline }}"{% endif %} d="{{ ribbon.path }}"></path>
+                {% endfor %}
+
+                <rect class="flow-source flow-stage" x="{{ flow.source.x }}" y="{{ flow.source.y }}"
+                      width="{{ flow.source.w }}" height="{{ flow.source.h }}"></rect>
+                <text class="flow-title" x="{{ flow.source.x + flow.source.w / 2 }}"
+                      y="{{ flow.source.text_y - 5 }}" text-anchor="middle">{{ flow.source.label }}</text>
+                <text class="flow-value" x="{{ flow.source.x + flow.source.w / 2 }}"
+                      y="{{ flow.source.text_y + 13 }}" text-anchor="middle">{{ flow.source.amount_text }} &middot; {{ flow.source.percent_text }}</text>
+
+                <rect class="flow-expense flow-stage" x="{{ flow.expenses.x }}" y="{{ flow.expenses.y }}"
+                      width="{{ flow.expenses.w }}" height="{{ flow.expenses.h }}"></rect>
+                <text class="flow-title" x="{{ flow.expenses.x + flow.expenses.w / 2 }}"
+                      y="{{ flow.expenses.text_y - 4 }}" text-anchor="middle">{{ flow.expenses.label }}</text>
+                <text class="flow-value" x="{{ flow.expenses.x + flow.expenses.w / 2 }}"
+                      y="{{ flow.expenses.text_y + 13 }}" text-anchor="middle">{{ flow.expenses.amount_text }} &middot; {{ flow.expenses.percent_text }}</text>
+
+                {% if flow.saved %}
+                <rect class="flow-saved flow-stage" x="{{ flow.saved.x }}" y="{{ flow.saved.y }}"
+                      width="{{ flow.saved.w }}" height="{{ flow.saved.h }}"></rect>
+                <text class="flow-title" x="{{ flow.saved.x + flow.saved.w / 2 }}"
+                      y="{{ flow.saved.text_y - 4 }}" text-anchor="middle">{{ flow.saved.label }}</text>
+                <text class="flow-value" x="{{ flow.saved.x + flow.saved.w / 2 }}"
+                      y="{{ flow.saved.text_y + 13 }}" text-anchor="middle">{{ flow.saved.amount_text }} &middot; {{ flow.saved.percent_text }}</text>
+                {% endif %}
+
+                {% for branch in flow.branches %}
+                <rect class="flow-band flow-stage" x="{{ branch.band_x }}" y="{{ branch.y }}"
+                      width="{{ branch.band_w }}" height="{{ branch.height }}"
+                      style="fill: var(--flow-branch-{{ branch.color_index }})"></rect>
+                <text class="flow-branch-title" x="{{ branch.label_x }}"
+                      y="{{ branch.center_y - 3 }}" text-anchor="end">{{ branch.label }}</text>
+                <text class="flow-branch-value" x="{{ branch.label_x }}"
+                      y="{{ branch.center_y + 10 }}" text-anchor="end">{{ branch.amount_text }} &middot; {{ branch.percent_text }}</text>
+                {% endfor %}
+            </svg>
+        </div>
+        {% else %}
+        <p class="flow-empty">Renda registrada, sem despesas neste mês.</p>
+        {% endif %}
+        <ul class="flow-legend">
+            <li><span class="flow-dot" style="background: var(--flow-source)"></span>{{ flow.source.label }}</li>
+            {% if flow.expenses %}
+            <li><span class="flow-dot" style="background: var(--flow-expense)"></span>Despesas</li>
+            {% endif %}
+            {% if flow.saved %}
+            <li><span class="flow-dot" style="background: var(--flow-saved)"></span>Sobra do mês</li>
+            {% endif %}
+        </ul>
+        {% if flow.expenses %}
+        <details class="flow-details">
+            <summary>Ver valores do fluxo</summary>
+            <table class="grid">
+                <thead><tr><th>Origem</th><th>Destino</th><th class="num">Valor</th><th class="num">Participação</th></tr></thead>
+                <tbody>
+                    <tr><td>{{ flow.source.label }}</td><td>Despesas</td>
+                        <td class="num">{{ flow.expenses.amount_text }}</td><td class="num">{{ flow.expenses.percent_text }}</td></tr>
+                    {% if flow.saved %}
+                    <tr><td>{{ flow.source.label }}</td><td>Sobra do mês</td>
+                        <td class="num">{{ flow.saved.amount_text }}</td><td class="num">{{ flow.saved.percent_text }}</td></tr>
+                    {% endif %}
+                    {% for branch in flow.branches %}
+                    <tr><td>Despesas</td><td>{{ branch.label }}</td>
+                        <td class="num">{{ branch.amount_text }}</td><td class="num">{{ branch.percent_text }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </details>
+        {% endif %}
+    </div>
+    {% if not flow.has_income %}
+    <p class="hint">Sem renda definida em Configurações: o fluxo começa pelo total do mês.
+        <a href="/settings">Definir renda</a> para ver também a sobra.</p>
+    {% endif %}
+    {% endif %}
+</section>
+{% endif %}

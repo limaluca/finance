@@ -74,7 +74,7 @@
         Este limite cobriu só até {{ spend_limit.until }}. Defina um novo abaixo.
     </div>
     {% elif spend_limit.left_today_cents < 0 %}
-    <div class="notice" style="background:#fff3cd">
+    <div class="notice notice-warn">
         Hoje está {{ money(-spend_limit.left_today_cents) }} acima da cota de
         {{ money(spend_limit.per_day_cents) }}. A cota de amanhã diminui
         para compensar.

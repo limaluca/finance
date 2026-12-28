@@ -34,7 +34,7 @@ Nada abaixo está na sua lista de gastos ainda. Mantenha cobranças regulares co
 </div>
 {% endif %}
 {% if likely %}
-<div class="notice" style="background:#fff3cd">
+<div class="notice notice-warn">
     <b>{{ likely }} linha(s) parecem algo que você já tem</b> (mesma data e
     valor, estabelecimento parecido). É um aviso, não uma duplicata confirmada. Nomes
     são parecidos quando um parece truncado, compartilham uma primeira palavra
@@ -43,7 +43,7 @@ Nada abaixo está na sua lista de gastos ainda. Mantenha cobranças regulares co
 </div>
 {% endif %}
 {% if undated %}
-<div class="notice" style="background:#fff3cd">
+<div class="notice notice-warn">
     <b>{{ undated }} linha(s) têm data inferida.</b> O leitor usa o próximo cabeçalho de
     data visível (um dia depois para linhas acima dele), ou casa a mesma compra numa
     captura vizinha quando possível. Datas não resolvidas não contam como duplicata.

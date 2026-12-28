@@ -139,8 +139,8 @@
         <input type="hidden" name="sort" value="{{ sort }}">
         <input type="hidden" name="dir" value="{{ direction }}">
         <button type="submit">Aplicar</button>
-        <a href="/">Limpar</a>
-        <a href="/export.csv{% if export_query %}?{{ export_query }}{% endif %}">
+        <a class="button-secondary" href="/">Limpar</a>
+        <a class="button-secondary" href="/export.csv{% if export_query %}?{{ export_query }}{% endif %}">
             <b>Exportar CSV</b></a>
         <span class="hint">({{ total_count }} linha(s){% if selected_statement or selected_category or search %} conforme filtro{% endif %})</span>
     </form>
@@ -284,7 +284,7 @@
                 <td>{{ tx.bank }}</td>
                 <td>{{ tx.category | cat }}</td>
                 <td class="num">{{ money(tx.amount_cents, tx.currency) }}</td>
-                <td class="num"><a href="/transactions/{{ tx.id }}/edit">editar</a></td>
+                <td class="num"><a class="row-action" href="/transactions/{{ tx.id }}/edit">editar</a></td>
             </tr>
         {% endfor %}
         </tbody>
@@ -294,9 +294,9 @@
 
 {% if remaining_count %}
 <div class="toolbar">
-    <a href="{{ more_url }}"><b>Mostrar mais {{ next_batch }}</b></a>
+    <a class="button-secondary" href="{{ more_url }}"><b>Mostrar mais {{ next_batch }}</b></a>
     <span class="hint">{{ shown_count }} de {{ total_count }} exibidas &middot;
-        <a href="{{ all_url }}">mostrar todas ({{ total_count }})</a></span>
+        <a class="inline-action" href="{{ all_url }}">mostrar todas ({{ total_count }})</a></span>
 </div>
 {% endif %}
 <script>

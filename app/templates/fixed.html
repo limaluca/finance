@@ -55,9 +55,12 @@
                 <form method="post" action="/fixed/{{ e.id }}/toggle" style="display:inline">
                     <input type="hidden" name="month" value="{{ month }}">
                     {% if not e.paid %}<input type="hidden" name="paid" value="1">{% endif %}
-                    <button type="submit" class="tick"
+                    <button type="submit" class="tick switch"
+                            role="switch" aria-checked="{{ 'true' if e.paid else 'false' }}"
+                            aria-label="{{ e.description }}: {{ 'paga' if e.paid else 'pendente' }}"
                             title="{% if e.paid %}Marcar como pendente de novo{% else %}Marcar como paga em {{ month }}{% endif %}">
-                        {% if e.paid %}&#9745;{% else %}&#9744;{% endif %}
+                        <span class="tick-glyph" aria-hidden="true">{% if e.paid %}&#9745;{% else %}&#9744;{% endif %}</span>
+                        <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
                     </button>
                 </form>
             </td>
@@ -69,7 +72,7 @@
                     <span class="muted">{{ e.paid_at[:10] }}</span>
                 {% else %}<span class="state pending">pendente</span>{% endif %}
             </td>
-            <td class="num"><a href="/fixed/{{ e.id }}/edit">editar</a></td>
+            <td class="num"><a class="row-action" href="/fixed/{{ e.id }}/edit">editar</a></td>
         </tr>
     {% endfor %}
     </tbody>

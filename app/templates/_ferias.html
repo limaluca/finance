@@ -14,9 +14,9 @@
             {% if v.over %} &middot; acima do limite{% else %} &middot; {{ money(v.per_day_cents) }}/dia{% endif %}
         </span>
         <p>{{ bars.amounts(v.spent_cents, v.amount_cents, money(v.spent_cents), money(v.amount_cents), 'wide') }}</p>
-        <p class="hint"><a href="/ferias#feria-{{ v.id }}">Gerenciar férias</a></p>
+        <p class="hint"><a class="button-secondary" href="/ferias#feria-{{ v.id }}">Gerenciar férias</a></p>
     </div>
     {% endfor %}
-    <p class="hint"><a href="/ferias">Ver todas as férias</a></p>
+    <p class="hint"><a class="button-secondary" href="/ferias">Ver todas as férias</a></p>
 </fieldset>
 {% endif %}

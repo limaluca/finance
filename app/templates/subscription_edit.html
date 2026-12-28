@@ -25,7 +25,7 @@
         </div>
         <p>
             <button type="submit">Salvar alterações</button>
-            <a href="/subscriptions">Cancelar</a>
+            <a class="button-secondary" href="/subscriptions">Cancelar</a>
         </p>
     </form>
 </fieldset>
@@ -38,7 +38,7 @@
     <legend>Zona de risco</legend>
     <form method="post" action="/subscriptions/{{ item.id }}/delete"
           onsubmit="return confirm('Remover esta assinatura?')">
-        <button type="submit">Excluir esta assinatura</button>
+        <button type="submit" class="button-danger">Excluir esta assinatura</button>
     </form>
 </fieldset>
 {% endblock %}

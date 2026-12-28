@@ -1,9 +1,10 @@
+{%- import "_icons.html" as icons -%}
 <!DOCTYPE html>
 <html lang="pt-BR" data-theme="{{ app_theme }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}Minhas finanças{% endblock %} - Gerenciador de finanças pessoais</title>
+    <title>{% block title %}Minhas Finanças{% endblock %} · Minhas Finanças</title>
     <link rel="stylesheet" href="/static/style.css?v={{ style_version() }}">
     {% set theme_css = theme_stylesheet(app_theme) %}
     {% if theme_css %}
@@ -12,26 +13,31 @@
 </head>
 <body>
 <div class="window">
-    <div class="titlebar">
-        <span>Gerenciador de finanças pessoais - [{% block window %}Principal{% endblock %}]</span>
-        <span class="fake-buttons"><span>_</span><span>&#9633;</span><span>&times;</span></span>
-    </div>
-    <div class="menubar">
-        <a href="/summary" {% if request.url.path == '/summary' %}class="active"{% endif %}>Resumo</a>
-        <a href="/overview" {% if request.url.path == '/overview' %}class="active"{% endif %}>Visão geral</a>
-        <a href="/" {% if request.url.path == '/' %}class="active"{% endif %}>Gastos</a>
-        <a href="/ferias" {% if request.url.path.startswith('/ferias') or request.url.path.startswith('/verbas') %}class="active"{% endif %}>Férias</a>
-        <a href="/installments" {% if request.url.path.startswith('/installments') %}class="active"{% endif %}>Parcelas</a>
-        <a href="/subscriptions" {% if request.url.path.startswith('/subscriptions') %}class="active"{% endif %}>Assinaturas</a>
-        <a href="/fixed" {% if request.url.path.startswith('/fixed') %}class="active"{% endif %}>Despesas fixas</a>
-        <a href="/upload" {% if request.url.path == '/upload' %}class="active"{% endif %}>Importar capturas</a>
-        <a href="/import-csv" {% if request.url.path == '/import-csv' %}class="active"{% endif %}>Importar CSV</a>
-        <a href="/imports" {% if request.url.path == '/imports' %}class="active"{% endif %}>Histórico de importações</a>
-        <a href="/settings" {% if request.url.path.startswith('/settings') %}class="active"{% endif %}>Configurações</a>
-    </div>
+    <header class="titlebar">
+        <a class="app-brand" href="/summary" aria-label="Minhas Finanças — início">
+            <span class="brand-mark" aria-hidden="true">{{ icons.icon('brand', 22) }}</span>
+            <span class="brand-copy">
+                <span class="brand-name">Minhas Finanças</span>
+                <span class="brand-subtitle">Gerenciador de finanças pessoais</span>
+            </span>
+        </a>
+        <span class="window-section">{% block window %}Principal{% endblock %}</span>
+        <span class="fake-buttons" aria-hidden="true"><span>_</span><span>&#9633;</span><span>&times;</span></span>
+    </header>
+    <nav class="menubar" aria-label="Menu principal">
+        <a href="/summary" {% if request.url.path == '/summary' %}class="active" aria-current="page"{% endif %}>{{ icons.icon('summary') }}<span>Resumo</span></a>
+        <a href="/overview" {% if request.url.path == '/overview' %}class="active" aria-current="page"{% endif %}>{{ icons.icon('overview') }}<span>Visão geral</span></a>
+        <a href="/" {% if request.url.path == '/' %}class="active" aria-current="page"{% endif %}>{{ icons.icon('spending') }}<span>Gastos</span></a>
+        <a href="/installments" {% if request.url.path.startswith('/installments') %}class="active" aria-current="page"{% endif %}>{{ icons.icon('installments') }}<span>Parcelas</span></a>
+        <a href="/subscriptions" {% if request.url.path.startswith('/subscriptions') %}class="active" aria-current="page"{% endif %}>{{ icons.icon('subscriptions') }}<span>Assinaturas</span></a>
+        <a href="/fixed" {% if request.url.path.startswith('/fixed') %}class="active" aria-current="page"{% endif %}>{{ icons.icon('fixed') }}<span>Despesas fixas</span></a>
+        <a href="/upload" {% if request.url.path == '/upload' %}class="active" aria-current="page"{% endif %}>{{ icons.icon('upload') }}<span>Importar capturas</span></a>
+        <a href="/imports" {% if request.url.path.startswith('/imports') or request.url.path.startswith('/confirm') or request.url.path.startswith('/review') %}class="active" aria-current="page"{% endif %}>{{ icons.icon('imports') }}<span>Histórico de importações</span></a>
+        <a href="/settings" {% if request.url.path.startswith('/settings') or request.url.path.startswith('/ferias') or request.url.path.startswith('/verbas') or request.url.path == '/import-csv' %}class="active" aria-current="page"{% endif %}>{{ icons.icon('settings') }}<span>Configurações</span></a>
+    </nav>
     <div class="content">
-        {% if notice %}<div class="notice"><b>OK:</b> {{ notice }}</div>{% endif %}
-        {% if error %}<div class="alert"><b>Problema:</b> {{ error }}</div>{% endif %}
+        {% if notice %}<div class="notice"><span class="notice-icon" aria-hidden="true">{{ icons.icon('check', 18) }}</span><span><b>OK:</b> {{ notice }}</span></div>{% endif %}
+        {% if error %}<div class="alert"><span class="notice-icon" aria-hidden="true">{{ icons.icon('alert', 18) }}</span><span><b>Problema:</b> {{ error }}</span></div>{% endif %}
         {% block content %}{% endblock %}
     </div>
     {% block statusbar %}
@@ -42,6 +48,6 @@
     </div>
     {% endblock %}
 </div>
-<div class="footer">Gerenciador de finanças pessoais v0.1 &middot; roda na sua máquina &middot; melhor visualizado em 1024x768</div>
+<div class="footer">Minhas Finanças &middot; Gerenciador de finanças pessoais v0.1 &middot; roda na sua máquina &middot; melhor visualizado em 1024x768</div>
 </body>
 </html>

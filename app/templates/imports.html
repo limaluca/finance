@@ -59,11 +59,11 @@ Excluir uma importação também exclui os lançamentos que vieram dela.</p>
             <td>{{ imp.status | status }}</td>
             <td class="num">{{ imp.tx_count }}</td>
             <td class="num">
-                <a href="/review/{{ imp.id }}">revisar</a>
-                <a href="/imports/{{ imp.id }}/image" target="_blank">imagem</a>
+                <a class="row-action" href="/review/{{ imp.id }}">revisar</a>
+                <a class="row-action" href="/imports/{{ imp.id }}/image" target="_blank">imagem</a>
                 <form method="post" action="/imports/{{ imp.id }}/delete" style="display:inline"
                       onsubmit="return confirm('Excluir esta importação e seus lançamentos?')">
-                    <button type="submit" class="link">excluir</button>
+                    <button type="submit" class="link row-action danger">excluir</button>
                 </form>
             </td>
         </tr>

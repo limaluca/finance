@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_icons.html" as icons %}
 {% block title %}Configurações{% endblock %}
 {% block window %}Configurações do app{% endblock %}
 
@@ -51,7 +52,7 @@
     <p class="hint">Só os leitores ativados são usados ao importar capturas. Inter inclui notificações e a lista de fatura do app. Wallet é o layout da Carteira da Apple. Outros bancos podem ser adicionados aqui quando houver leitor de captura para eles.</p>
     <form method="post" action="/settings/upload-templates" class="form-row">
         {% for key, label in available_upload_templates.items() %}
-        <label class="check-label"><input type="checkbox" name="template_{{ key }}" value="1" {% if key in upload_templates %}checked{% endif %}> {{ label }}</label>
+        <label class="check-label switch-field"><input type="checkbox" class="switch-input" name="template_{{ key }}" value="1" {% if key in upload_templates %}checked{% endif %}> <span>{{ label }}</span></label>
         {% endfor %}
         <button type="submit">Salvar modelos de captura</button>
     </form>
@@ -153,6 +154,29 @@
             <button type="submit">Adicionar regra</button>
         </form>
     </details>
+</fieldset>
+
+<fieldset>
+    <legend>Recursos secundários</legend>
+    <p class="hint">Funções usadas de vez em quando ficam aqui, fora do menu principal.</p>
+    <div class="resource-grid">
+        <a class="resource-card" href="/ferias">
+            <span class="resource-icon" aria-hidden="true">{{ icons.icon('ferias', 22) }}</span>
+            <span class="resource-copy">
+                <b>Férias</b>
+                <span class="resource-description">Adiantamento de férias, gastos do período e saldo restante.</span>
+            </span>
+            <span class="resource-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+        <a class="resource-card" href="/import-csv">
+            <span class="resource-icon" aria-hidden="true">{{ icons.icon('csv', 22) }}</span>
+            <span class="resource-copy">
+                <b>Importar CSV</b>
+                <span class="resource-description">Traga lançamentos em lote a partir de uma planilha.</span>
+            </span>
+            <span class="resource-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+    </div>
 </fieldset>
 
 <fieldset>

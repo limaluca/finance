@@ -1,0 +1,79 @@
+{# Small inline SVG icons so the app stays local-first and works in every theme. #}
+{% macro icon(name, size=16) -%}
+<svg class="icon icon-{{ name }}" width="{{ size }}" height="{{ size }}" viewBox="0 0 24 24"
+     fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+     stroke-linejoin="round" aria-hidden="true" focusable="false">
+{%- if name == 'brand' -%}
+    <path d="M4 19h16"></path>
+    <path d="M7 16V10"></path>
+    <path d="M12 16V5"></path>
+    <path d="M17 16v-4"></path>
+    <path d="M4 8l5-4 4 3 7-5"></path>
+{%- elif name == 'summary' -%}
+    <path d="M4 11.5 12 4l8 7.5"></path>
+    <path d="M6 10v9h12v-9"></path>
+    <path d="M10 19v-5h4v5"></path>
+{%- elif name == 'overview' -%}
+    <path d="M4 19h16"></path>
+    <path d="M5 15l5-5 4 3 5-7"></path>
+    <path d="M16 6h3v3"></path>
+{%- elif name == 'spending' -%}
+    <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+    <path d="M3 10h18"></path>
+    <path d="M7 15h4"></path>
+{%- elif name == 'installments' -%}
+    <path d="M12 4 3 8.5 12 13l9-4.5Z"></path>
+    <path d="m4 12 8 4 8-4"></path>
+    <path d="m4 15.5 8 4 8-4"></path>
+{%- elif name == 'subscriptions' -%}
+    <path d="M4 11a8 8 0 0 1 13.7-5.6L20 8"></path>
+    <path d="M20 4v4h-4"></path>
+    <path d="M20 13a8 8 0 0 1-13.7 5.6L4 16"></path>
+    <path d="M4 20v-4h4"></path>
+{%- elif name == 'fixed' -%}
+    <rect x="3" y="5" width="18" height="16" rx="2"></rect>
+    <path d="M3 10h18"></path>
+    <path d="M8 3v4"></path>
+    <path d="M16 3v4"></path>
+    <path d="M8 15h3"></path>
+{%- elif name == 'upload' -%}
+    <path d="M12 16V4"></path>
+    <path d="m7 9 5-5 5 5"></path>
+    <path d="M4 16v3h16v-3"></path>
+{%- elif name == 'imports' -%}
+    <path d="M4 5v5h5"></path>
+    <path d="M5.3 15a8 8 0 1 0 .4-6.5L4 10"></path>
+    <path d="M12 8v5l3 2"></path>
+{%- elif name == 'settings' -%}
+    <path d="M4 7h10"></path>
+    <path d="M18 7h2"></path>
+    <circle cx="16" cy="7" r="2"></circle>
+    <path d="M4 17h2"></path>
+    <path d="M10 17h10"></path>
+    <circle cx="8" cy="17" r="2"></circle>
+    <path d="M4 12h6"></path>
+    <path d="M14 12h6"></path>
+    <circle cx="12" cy="12" r="2"></circle>
+{%- elif name == 'ferias' -%}
+    <path d="M3 12a9 9 0 0 1 18 0Z"></path>
+    <path d="M12 12v7a2 2 0 0 0 4 0"></path>
+    <path d="M12 3v1"></path>
+{%- elif name == 'csv' -%}
+    <path d="M6 3h8l4 4v14H6Z"></path>
+    <path d="M14 3v4h4"></path>
+    <path d="M9 12h6"></path>
+    <path d="M9 16h6"></path>
+{%- elif name == 'check' -%}
+    <circle cx="12" cy="12" r="9"></circle>
+    <path d="m8 12 2.6 2.6L16 9"></path>
+{%- elif name == 'alert' -%}
+    <path d="M12 3 2.8 19h18.4Z"></path>
+    <path d="M12 9v4"></path>
+    <path d="M12 16.5v.5"></path>
+{%- elif name == 'info' -%}
+    <circle cx="12" cy="12" r="9"></circle>
+    <path d="M12 11v5"></path>
+    <path d="M12 7.5v.5"></path>
+{%- endif -%}
+</svg>
+{%- endmacro %}

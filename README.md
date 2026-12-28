@@ -299,7 +299,7 @@ One format, both directions, so you can export, edit in a spreadsheet, and impor
 
 - **Export**: the *Export CSV* link on the spending page exports exactly what the
   current filter shows. Or `finance export file.csv` for everything.
-- **Import**: *Import CSV* in the menu. Rows go through the same confirm screen with
+- **Import**: **Configurações → Recursos secundários → Importar CSV**. Rows go through the same confirm screen with
   the same duplicate blocking.
 
 ```csv

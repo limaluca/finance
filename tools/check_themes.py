@@ -6,6 +6,7 @@ Temporary database only; never touches the personal one.
 import asyncio
 import sys
 import tempfile
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -75,10 +76,21 @@ def run() -> int:
                   'name="theme" value="calm"' in settings_body
                   and 'name="theme" value="pixel"' in settings_body
                   and 'name="theme" value="win2001"' in settings_body)
+            check("Settings links to secondary Férias and Importar CSV resources",
+                  "Recursos secundários" in settings_body
+                  and 'href="/ferias"' in settings_body
+                  and 'href="/import-csv"' in settings_body
+                  and "Importar CSV" in settings_body)
             page = main.dashboard(_request("/")).body.decode("utf-8")
             check("Calm is rendered with its stylesheet",
                   'data-theme="calm"' in page
                   and "/static/themes/calm.css" in page)
+            nav = page.split('<nav class="menubar"', 1)[1].split("</nav>", 1)[0]
+            check("main menu hides Férias and Importar CSV",
+                  'href="/ferias"' not in nav and 'href="/import-csv"' not in nav
+                  and "Férias" not in nav and "Importar CSV" not in nav
+                  and 'href="/summary"' in nav and 'href="/settings"' in nav)
+            rendered = {"calm": page}
 
             saved = asyncio.run(main.save_theme_setting(
                 _request("/settings/theme", form={"theme": "pixel"})))
@@ -86,6 +98,7 @@ def run() -> int:
                   saved.status_code == 303
                   and db.get_setting(themes.SETTING_KEY) == "pixel")
             page = main.dashboard(_request("/")).body.decode("utf-8")
+            rendered["pixel"] = page
             check("Pixel is rendered with its stylesheet and not Calm's",
                   'data-theme="pixel"' in page
                   and "/static/themes/pixel.css" in page
@@ -100,9 +113,42 @@ def run() -> int:
             saved = asyncio.run(main.save_theme_setting(
                 _request("/settings/theme", form={"theme": "win2001"})))
             page = main.dashboard(_request("/")).body.decode("utf-8")
+            rendered["win2001"] = page
             check("Windows 98 remains selectable and uses the base stylesheet",
                   saved.status_code == 303 and 'data-theme="win2001"' in page
                   and "/static/themes/" not in page)
+            check("every theme shows the Minhas Finanças brand title and section",
+                  all('class="app-brand"' in body
+                      and 'class="brand-name">Minhas Finanças</span>' in body
+                      and 'Gerenciador de finanças pessoais</span>' in body
+                      and 'class="window-section">Gastos</span>' in body
+                      and 'class="brand-mark"' in body
+                      for body in rendered.values()))
+            fixed_id = db.create_fixed_expense("Aluguel", 100000)
+            fixed_page = main.fixed_page(_request(
+                "/fixed", query=f"month={date.today().strftime('%Y-%m')}"))
+            fixed_body = fixed_page.body.decode("utf-8")
+            check("fixed paid state uses a switch with accessible state",
+                  'class="tick switch"' in fixed_body
+                  and 'role="switch"' in fixed_body
+                  and 'aria-checked="false"' in fixed_body
+                  and 'class="switch-track"' in fixed_body)
+            db.insert_transactions([{
+                "occurred_on": date.today().isoformat(), "occurred_time": None,
+                "merchant": "Teste switch", "amount_cents": 1234,
+                "currency": "BRL", "category": "Other", "bank": "Itaú",
+                "is_subscription": False, "subscription_id": None,
+                "notes": None, "import_id": None, "raw_line": None,
+            }])
+            tx_id = db.list_transactions()[0]["id"]
+            edit_body = main.edit_transaction_form(
+                _request(f"/transactions/{tx_id}/edit"), tx_id).body.decode("utf-8")
+            check("subscription flag uses a themed switch input",
+                  'class="switch-field"' in edit_body
+                  and 'class="switch-input"' in edit_body)
+            check("upload-template options use switch inputs",
+                  'class="check-label switch-field"' in settings_body
+                  and 'class="switch-input"' in settings_body)
 
             bad = asyncio.run(main.save_theme_setting(
                 _request("/settings/theme", form={"theme": "nope"})))

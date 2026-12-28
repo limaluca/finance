@@ -62,7 +62,7 @@
             </select>
         </label>
         <button type="submit">Aplicar</button>
-        <a href="/subscriptions">Limpar</a>
+        <a class="button-secondary" href="/subscriptions">Limpar</a>
         <span class="hint">{{ totals.count }} exibidas, {{ money(totals.monthly_cents) }} por mês</span>
     </form>
 </fieldset>
@@ -86,7 +86,7 @@
             <td class="num">{{ money(s.monthly_cents, s.currency) }}</td>
             <td class="num muted">{{ money(s.monthly_cents * 12, s.currency) }}</td>
             <td>{{ s.bank }}</td>
-            <td class="num"><a href="/subscriptions/{{ s.id }}/edit">editar</a></td>
+            <td class="num"><a class="row-action" href="/subscriptions/{{ s.id }}/edit">editar</a></td>
         </tr>
     {% endfor %}
     </tbody>

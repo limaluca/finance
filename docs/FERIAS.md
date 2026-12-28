@@ -6,7 +6,7 @@ máximo uma reserva de férias.
 
 ## Gerenciando
 
-Abra **Férias** no menu (ou **Gerenciar férias** no card).
+Abra **Configurações → Recursos secundários → Férias** (ou **Gerenciar férias** no card de uma reserva ativa).
 
 - **Nova reserva de férias:** nome (ex.: “Férias 2026”), valor adiantado, início e fim.
 - **Escanear gastos do período:** lista todo lançamento sem férias com data dentro

@@ -100,10 +100,10 @@
                 {% for b in banks %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
             </select>
         </label>
-        <label><input type="checkbox" name="finished" value="1"
-                      {% if show_finished %}checked{% endif %}> mostrar planos concluídos</label>
+        <label class="switch-field"><input type="checkbox" class="switch-input" name="finished" value="1"
+                      {% if show_finished %}checked{% endif %}> <span>mostrar planos concluídos</span></label>
         <button type="submit">Aplicar</button>
-        <a href="/installments{% if selected_bank %}?bank={{ selected_bank | urlencode }}&amp;month={{ month }}{% else %}?month={{ month }}{% endif %}">Limpar</a>
+        <a class="button-secondary" href="/installments{% if selected_bank %}?bank={{ selected_bank | urlencode }}&amp;month={{ month }}{% else %}?month={{ month }}{% endif %}">Limpar</a>
         <span class="hint">
             {{ totals.due_count }} em {{ month_label }}, {{ money(totals.monthly_cents) }};
             {{ totals.pending_installments }} parcela(s) restante(s),
@@ -149,7 +149,7 @@
             <td class="num">{{ money(p.remaining_cents, p.currency) }}</td>
             <td class="muted">{{ month_title(p.last_month) }}</td>
             <td>{{ p.bank }}</td>
-            <td class="num"><a href="/installments/{{ p.id }}/edit?month={{ month }}">editar</a></td>
+            <td class="num"><a class="row-action" href="/installments/{{ p.id }}/edit?month={{ month }}">editar</a></td>
         </tr>
     {% endfor %}
     </tbody>

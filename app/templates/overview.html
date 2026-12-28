@@ -54,7 +54,7 @@
     {% else %}
     <p class="muted">Sem registros neste mês. O resumo não tem valores a somar.</p>
     {% endif %}
-    <p class="hint">Usa o mesmo cálculo de quatro partes do Resumo. Fatura: {{ statement_month }}; compromissos: mês de referência {{ month }}. <a href="/summary?month={{ month }}">Abrir Resumo</a></p>
+    <p class="hint">Usa o mesmo cálculo de quatro partes do Resumo. Fatura: {{ statement_month }}; compromissos: mês de referência {{ month }}. <a class="button-secondary" href="/summary?month={{ month }}">Abrir Resumo</a></p>
 </section>
 
 <section class="overview-section" id="income-margin">
@@ -98,8 +98,8 @@
         </div>
         {% endfor %}
     </div>{% endif %}
-    <p><a href="/installments?month={{ month }}">Abrir Parcelas</a></p>
-    {% else %}<p class="muted">Sem planos de parcelas cadastrados.</p><p><a href="/installments?month={{ month }}">Abrir Parcelas</a></p>{% endif %}
+    <p><a class="button-secondary" href="/installments?month={{ month }}">Abrir Parcelas</a></p>
+    {% else %}<p class="muted">Sem planos de parcelas cadastrados.</p><p><a class="button-secondary" href="/installments?month={{ month }}">Abrir Parcelas</a></p>{% endif %}
 </section>
 
 <section class="overview-section" id="fixed-expenses">
@@ -112,7 +112,7 @@
     </ul>
     <p>Total {{ money(fixed.monthly_cents) }} · {{ money(fixed.pending_cents) }} pendente</p>
     {% else %}<p class="muted">Sem despesas fixas cadastradas para este mês.</p>{% endif %}
-    <p><a href="/fixed?month={{ month }}">Abrir Despesas fixas</a></p>
+    <p><a class="button-secondary" href="/fixed?month={{ month }}">Abrir Despesas fixas</a></p>
 </section>
 
 <section class="overview-section" id="subscriptions">
@@ -127,7 +127,7 @@
         {% endfor %}
     </div>
     {% else %}<p class="muted">Sem assinaturas cadastradas.</p>{% endif %}
-    <p><a href="/subscriptions">Abrir Assinaturas</a></p>
+    <p><a class="button-secondary" href="/subscriptions">Abrir Assinaturas</a></p>
 </section>
 
 <section class="overview-section" id="card-spending">
@@ -151,7 +151,7 @@
             <b>{% if row.count %}{{ money(row.total) }}{% else %}Sem registros{% endif %}</b></div>
         {% endfor %}
     </div>
-    <p><a href="/?statement={{ statement_month }}">Abrir Gastos</a></p>
+    <p><a class="button-secondary" href="/?statement={{ statement_month }}">Abrir Gastos</a></p>
 </section>
 
 <section class="overview-section" id="savings">

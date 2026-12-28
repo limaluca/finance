@@ -32,7 +32,7 @@
         </div>
         <p>
             <button type="submit">Salvar alterações</button>
-            <a href="/installments?month={{ month }}">Cancelar</a>
+            <a class="button-secondary" href="/installments?month={{ month }}">Cancelar</a>
         </p>
         <p class="hint">
             Mudar o mês de início recalcula qual parcela é cobrada em
@@ -69,7 +69,7 @@
     <legend>Zona de risco</legend>
     <form method="post" action="/installments/{{ item.id }}/delete"
           onsubmit="return confirm('Remover este plano?')">
-        <button type="submit">Excluir este plano</button>
+        <button type="submit" class="button-danger">Excluir este plano</button>
     </form>
 </fieldset>
 {% endblock %}

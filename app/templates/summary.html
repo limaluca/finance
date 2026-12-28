@@ -93,13 +93,13 @@
             <td><b>Parcelas</b> <span class="muted">{{ installments.due_count }} plano(s) no mês</span></td>
             <td class="num">{{ money(installments.monthly_cents) }}</td>
             <td>{{ share(installments.monthly_cents, monthly_total) }}</td>
-            <td class="num"><a href="/installments?month={{ month }}">ver todas</a></td>
+            <td class="num"><a class="row-action" href="/installments?month={{ month }}">ver todas</a></td>
         </tr>
         <tr>
             <td><b>Assinaturas</b> <span class="muted">{{ subscriptions.count }} ativa(s)</span></td>
             <td class="num">{{ money(subscriptions.monthly_cents) }}</td>
             <td>{{ share(subscriptions.monthly_cents, monthly_total) }}</td>
-            <td class="num"><a href="/subscriptions">ver todas</a></td>
+            <td class="num"><a class="row-action" href="/subscriptions">ver todas</a></td>
         </tr>
         <tr>
             <td><b>Despesas fixas</b>
@@ -109,7 +109,7 @@
                 </span></td>
             <td class="num">{{ money(fixed.monthly_cents) }}</td>
             <td>{{ share(fixed.monthly_cents, monthly_total) }}</td>
-            <td class="num"><a href="/fixed?month={{ month }}">ver todas</a></td>
+            <td class="num"><a class="row-action" href="/fixed?month={{ month }}">ver todas</a></td>
         </tr>
     </tbody>
     <tfoot>

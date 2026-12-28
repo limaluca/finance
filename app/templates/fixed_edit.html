@@ -21,7 +21,7 @@
         </div>
         <p>
             <button type="submit"><b>Salvar</b></button>
-            <a href="/fixed?month={{ month }}">Cancelar</a>
+            <a class="button-secondary" href="/fixed?month={{ month }}">Cancelar</a>
         </p>
         <p class="hint">
             Mudar o valor muda em todos os meses, passados e futuros. As
@@ -42,7 +42,7 @@
     <legend>Zona de risco</legend>
     <form method="post" action="/fixed/{{ item.id }}/delete"
           onsubmit="return confirm('Excluir {{ item.description }} e todas as marcações de pago dela?')">
-        <button type="submit">Excluir esta despesa</button>
+        <button type="submit" class="button-danger">Excluir esta despesa</button>
         <span class="hint">O histórico de pagamentos vai junto.</span>
     </form>
 </fieldset>

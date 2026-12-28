@@ -72,7 +72,7 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
             </form>
             <form method="post" action="/ferias/{{ v.id }}/delete"
                   onsubmit="return confirm('Excluir a reserva {{ v.name }}? Os lançamentos continuam salvos, só perdem a reserva.')">
-                <button type="submit">Excluir reserva</button>
+                <button type="submit" class="button-danger">Excluir reserva</button>
                 <span class="hint">Os lançamentos continuam na lista de gastos.</span>
             </form>
         </details>
@@ -96,7 +96,7 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
                         <form method="post" action="/ferias/remove" style="display:inline">
                             <input type="hidden" name="tx_id" value="{{ tx.id }}">
                             <input type="hidden" name="return_to" value="/ferias#feria-{{ v.id }}">
-                            <button type="submit" class="link">remover</button>
+                            <button type="submit" class="link row-action danger">remover</button>
                         </form>
                     </td>
                 </tr>

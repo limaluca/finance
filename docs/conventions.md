@@ -38,8 +38,11 @@ released to the user:
   `app/templates/confirm.html`.
 - Pages use synchronous FastAPI handlers in `app/main.py`, call database/domain
   functions, and render Jinja templates through `_render`. Navigation is the
-  shared menubar in `app/templates/base.html`; styles are in
-  `app/static/style.css`. There is no client framework or asset build step.
+  shared icon menubar in `app/templates/base.html` (inline SVG icons in
+  `_icons.html`, brand header with “Minhas Finanças”); Férias and Importar CSV
+  live under Configurações → Recursos secundários. Styles are in
+  `app/static/style.css` and `app/static/themes/`. There is no client framework
+  or asset build step.
 - Summary, installments, fixed expenses, and subscriptions are implemented in
   `app/main.py` and their corresponding templates. Installment math is in
   `app/commitments.py`; statement-cycle mapping is in `app/statement.py`; the

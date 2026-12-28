@@ -28,7 +28,7 @@
                     {% for b in card_banks %}<option value="{{ b }}" {% if b == tx.bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
                 </select>
             </label>
-            <label><input type="checkbox" name="is_subscription" value="1" {% if tx.is_subscription %}checked{% endif %}> Cobrança de assinatura</label>
+            <label class="switch-field"><input type="checkbox" class="switch-input" name="is_subscription" value="1" {% if tx.is_subscription %}checked{% endif %}> <span>Cobrança de assinatura</span></label>
             <label>Categoria
                 <select name="category">
                     {% for c in all_categories %}
@@ -39,7 +39,7 @@
         </div>
         <p>
             <button type="submit">Salvar alterações</button>
-            <a href="/">Cancelar</a>
+            <a class="button-secondary" href="/">Cancelar</a>
         </p>
     </form>
 </fieldset>
@@ -60,7 +60,7 @@
     <legend>Zona de risco</legend>
     <form method="post" action="/transactions/{{ tx.id }}/delete"
           onsubmit="return confirm('Excluir este lançamento de vez?')">
-        <button type="submit">Excluir este lançamento</button>
+        <button type="submit" class="button-danger">Excluir este lançamento</button>
         <span class="hint">Ele não volta, mas você pode importar de novo.</span>
     </form>
 </fieldset>

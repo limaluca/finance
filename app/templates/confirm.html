@@ -93,7 +93,10 @@ Nada abaixo está na sua lista de gastos ainda. Mantenha cobranças regulares co
                     <button type="button" class="subscription-toggle{% if row.is_subscription %} active{% endif %}"
                             aria-pressed="{{ 'true' if row.is_subscription else 'false' }}"
                             {% if locked %}disabled{% endif %}
-                            onclick="toggleSubscription(this)">Assinatura</button>
+                            onclick="toggleSubscription(this)">
+                        <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+                        <span>Assinatura</span>
+                    </button>
                 </div>
                 <span class="hint">{{ row.raw_line }}</span>
                 {% if row.duplicate_note %}<br><span class="hint"><b>{{ row.duplicate_note | dupnote }}</b></span>{% endif %}
@@ -175,14 +178,14 @@ Nada abaixo está na sua lista de gastos ainda. Mantenha cobranças regulares co
     <legend>Pronto?</legend>
     <p id="summary">&nbsp;</p>
     <button type="submit" id="submit-button" {% if not batch_card %}disabled{% endif %}>Confirmar e salvar</button>
-    <a href="/">Cancelar, não salvar nada</a>
+    <a class="button-secondary" href="/">Cancelar, não salvar nada</a>
 </fieldset>
 </form>
 
 <form method="post" action="/imports/batch/{{ batch_id }}/discard" class="form-row"
       style="margin-top:8px"
       onsubmit="return confirm('Descartar este lote? Nada será salvo.')">
-    <button type="submit">Descartar este lote</button>
+    <button type="submit" class="button-danger">Descartar este lote</button>
     <span class="hint">As capturas ficam no Histórico de importações; só as linhas pendentes são descartadas.</span>
 </form>
 

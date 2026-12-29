@@ -31,14 +31,15 @@
                 {% for m in available_months %}<option value="{{ m }}" {% if m == range_end_month %}selected{% endif %}>{{ month_title(m) }}</option>{% endfor %}
             </select>
         </label>
-        <label>Categoria
-            <select name="category">
-                <option value="">Todas as categorias</option>
-                {% for c in filter_categories %}
-                <option value="{{ c }}" {% if c == selected_category %}selected{% endif %}>{{ c | cat }}</option>
-                {% endfor %}
-            </select>
-        </label>
+        <div class="category-tags" role="group" aria-label="Filtrar por categoria">
+            <span class="category-tags-label">Categoria</span>
+            <a class="category-chip category-tag {{ 'active' if not selected_category else '' }}"
+               href="/{% if category_link_query %}?{{ category_link_query }}{% endif %}">Todas</a>
+            {% for c in filter_categories %}
+            <a class="category-chip category-tag {{ 'active' if c == selected_category else '' }}"
+               href="/?category={{ c | urlencode }}{% if category_link_query %}&amp;{{ category_link_query }}{% endif %}">{{ c | cat }}</a>
+            {% endfor %}
+        </div>
         <label>Banco
             <select name="bank">
                 <option value="">Todos os bancos</option>
@@ -72,7 +73,7 @@
             {% else %}Período selecionado{% endif %}
         </span>
         <span class="value">{{ money(spending) }}</span>
-        <span class="label">Compras {{ selected_period }}</span>
+        <span class="label">Compras {{ selected_period }}{% if selected_category %} &middot; {{ selected_category | cat }}{% endif %}</span>
         {% if credits %}<span class="label">{{ money(credits) }} em estornos</span>{% endif %}
     </div>
     <div class="card">
@@ -151,25 +152,6 @@
     {% endif %}
 </details>
 
-{% if totals %}
-<h2>Por categoria</h2>
-<div class="table-scroll"><table class="grid">
-    <thead>
-        <tr><th>Categoria</th><th class="num">Itens</th><th class="num">Total</th><th>Participação</th></tr>
-    </thead>
-    <tbody>
-    {% set grand = totals | sum(attribute='total') %}
-    {% for row in totals %}
-        <tr>
-            <td><a class="category-chip category-tag" href="/?category={{ row.category | urlencode }}{% if category_link_query %}&amp;{{ category_link_query }}{% endif %}">{{ row.category | cat }}</a></td>
-            <td class="num">{{ row.n }}</td>
-            <td class="num">{{ money(row.total) }}</td>
-            <td>{{ bars.share(row.total, grand) }}</td>
-        </tr>
-    {% endfor %}
-    </tbody>
-</table></div>
-{% endif %}
 {% if verba_totals.rows %}
 <details class="fieldset-toggle" open>
     <summary>Férias nesta fatura: <b>{{ money(verba_totals.total_cents) }}</b>

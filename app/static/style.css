@@ -1155,3 +1155,25 @@ a.category-tag:hover {
 }
 
 #dashboard-content[aria-busy="true"] { opacity: 0.65; transition: opacity 0.15s ease; }
+
+.category-tags {
+    align-items: center;
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 2px 0 4px;
+}
+.category-tags-label {
+    color: var(--hint-fg);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    margin-right: 4px;
+    text-transform: uppercase;
+}
+a.category-tag.active {
+    background: var(--table-head-bg);
+    border-color: var(--table-head-bg);
+    color: var(--table-head-fg);
+}

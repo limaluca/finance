@@ -98,10 +98,25 @@ def run() -> int:
             default_panel = default_body.split('<fieldset class="filter-panel">', 1)[1].split("</fieldset>", 1)[0]
             all_panel = all_body.split('<fieldset class="filter-panel">', 1)[1].split("</fieldset>", 1)[0]
             check("filter choices come only from banks/categories in the current range",
-                  'value="Groceries"' in default_panel and 'value="Travel"' not in default_panel
+                  ">Supermercado</a>" in default_panel
+                  and ">Viagem</a>" not in default_panel
                   and 'value="Itaú"' in default_panel and 'value="Inter"' not in default_panel
-                  and 'value="Travel"' in all_panel and 'value="Inter"' in all_panel
-                  and 'value="Pets"' not in all_panel and 'value="BB"' not in all_panel)
+                  and ">Viagem</a>" in all_panel and ">Supermercado</a>" in all_panel
+                  and ">Pets</a>" not in all_panel
+                  and 'value="BB"' not in all_panel)
+            check("categories live as tags inside the filter panel, not a separate section",
+                  'class="category-tags"' in default_panel
+                  and 'class="category-chip category-tag' in default_panel
+                  and "<h2>Por categoria</h2>" not in default_body
+                  and "<h2>Por categoria</h2>" not in all_body)
+            category_filtered = main.dashboard(_request(
+                "/", query=urlencode({"category": "Groceries"}))).body.decode("utf-8")
+            check("selecting a category tag filters the data and totals",
+                  "Mercado teste" in category_filtered
+                  and "Hotel antigo" not in category_filtered
+                  and "Groceries" in category_filtered
+                  and "Supermercado" in category_filtered
+                  and "R$ 25,00" in category_filtered)
             check("month selectors only offer months present in the data",
                   f'value="{old_month}"' in all_panel
                   and f'value="{date.today().strftime("%Y-%m")}"' in all_panel
@@ -124,8 +139,9 @@ def run() -> int:
                   'id="dashboard-content"' in default_body
                   and 'id="spending-filters"' in default_body
                   and "fetch(url" in default_body and "history.pushState" in default_body)
-            check("category links are tags instead of underlined text",
-                  'class="category-chip category-tag"' in default_body)
+            check("category tags are links, not underlined text",
+                  'class="category-chip category-tag' in default_body
+                  and 'href="/?category=' in default_body)
             base_css = (Path(__file__).resolve().parent.parent / "app" / "static" / "style.css").read_text()
             check("numeric table headers align with right-aligned values",
                   "table.grid th.num { text-align: right; }" in base_css)

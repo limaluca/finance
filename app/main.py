@@ -391,18 +391,35 @@ def dashboard(request: Request):
                       if verba_param.isdigit() and int(verba_param) in verba_names
                       else None)
 
-    # Filter choices reflect what actually exists in the selected date window.
-    base_transactions = db.list_transactions(start=range_start, end=range_end)
-    bank_filters = sorted({t["bank"] for t in base_transactions if t["bank"]},
+    # Filter choices reflect what actually exists in the selected date window
+    # after the other active filters (each facet ignores its own selection).
+    range_transactions = db.list_transactions(
+        start=range_start, end=range_end, search=search)
+    bank_source = [
+        t for t in range_transactions
+        if (category is None or t["category"] == category)
+        and (selected_verba is None or t["verba_id"] == selected_verba)
+    ]
+    bank_filters = sorted({t["bank"] for t in bank_source if t["bank"]},
                           key=str.casefold)
     if bank not in bank_filters:
         bank = None
+    category_source = [
+        t for t in range_transactions
+        if (bank is None or t["bank"] == bank)
+        and (selected_verba is None or t["verba_id"] == selected_verba)
+    ]
     filter_categories = sorted(
-        {t["category"] for t in base_transactions if t["category"]},
+        {t["category"] for t in category_source if t["category"]},
         key=lambda value: i18n.category_label(value).casefold())
     if category not in filter_categories:
         category = None
-    present_verba_ids = {int(t["verba_id"]) for t in base_transactions
+    verba_source = [
+        t for t in range_transactions
+        if (bank is None or t["bank"] == bank)
+        and (category is None or t["category"] == category)
+    ]
+    present_verba_ids = {int(t["verba_id"]) for t in verba_source
                          if t["verba_id"]}
     filter_verbas = [row for row in verba_options
                      if int(row["id"]) in present_verba_ids]
@@ -464,16 +481,6 @@ def dashboard(request: Request):
         query["shown"] = depth
         return "/?" + urlencode(query)
 
-    from collections import defaultdict
-    grouped_totals = defaultdict(lambda: {"n": 0, "total": 0})
-    for tx in transactions:
-        if tx["installment_id"]:
-            continue
-        grouped_totals[tx["category"]]["n"] += 1
-        grouped_totals[tx["category"]]["total"] += tx["amount_cents"]
-    category_totals = [dict(category=name, **values)
-                       for name, values in grouped_totals.items()]
-    category_totals.sort(key=lambda row: row["total"], reverse=True)
     verba_totals = reporting.verba_statement_totals(
         all_filtered_transactions, verba_names)
     recurring_other_count = (_recurring_other_vendors(building)
@@ -492,7 +499,6 @@ def dashboard(request: Request):
         next_batch=min(PAGE_SIZE, len(transactions) - len(visible)),
         more_url=_at_depth(shown + PAGE_SIZE),
         all_url=_at_depth(len(transactions)),
-        totals=category_totals,
         verba_totals=verba_totals,
         filter_categories=filter_categories,
         all_categories=_all_categories(),

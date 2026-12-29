@@ -1135,3 +1135,23 @@ table.grid.rule-list-table { margin: 6px 0 10px; overflow: visible; }
 }
 .income-sources { margin: 8px 0 2px; }
 .income-sources[open] > summary { margin-bottom: 6px; }
+
+/* --- numeric column headers must match right-aligned values ----------- */
+
+table.grid th.num { text-align: right; }
+
+/* Clickable category labels read as soft tags, not underlined text links. */
+a.category-tag {
+    border-radius: var(--badge-radius);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 10px;
+    text-decoration: none;
+}
+a.category-tag:hover {
+    background: var(--card-bg);
+    border-color: var(--card-hover-border);
+    color: var(--heading-fg);
+}
+
+#dashboard-content[aria-busy="true"] { opacity: 0.65; transition: opacity 0.15s ease; }

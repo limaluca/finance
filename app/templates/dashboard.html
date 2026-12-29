@@ -8,6 +8,7 @@
 {% include "_bill_reminders.html" %}
 <h1>Gastos no cartão</h1>
 
+<div id="dashboard-content">
 <fieldset class="filter-panel">
     <legend>Período e filtros</legend>
     <div class="range-presets">
@@ -15,11 +16,21 @@
            href="{{ open_preset_url }}">Fatura aberta {{ building_statement }}</a>
         <a class="row-action {{ 'active' if range_mode == 'all' else '' }}"
            href="{{ all_preset_url }}">Todo o período</a>
-        <a class="button-secondary" href="/export.csv?period=all">Exportar tudo</a>
     </div>
-    <form method="get" action="/" class="form-row">
-        <label>De <input type="date" name="start" value="{{ range_start_value }}"></label>
-        <label>Até <input type="date" name="end" value="{{ range_end_value }}"></label>
+    <form method="get" action="/" class="form-row" id="spending-filters">
+        <input type="hidden" name="period" id="spending-period" value="{{ range_form_period }}">
+        <label>Mês inicial
+            <select name="start_month" onchange="document.getElementById('spending-period').value='months'">
+                <option value="">Escolha o mês</option>
+                {% for m in available_months %}<option value="{{ m }}" {% if m == range_start_month %}selected{% endif %}>{{ month_title(m) }}</option>{% endfor %}
+            </select>
+        </label>
+        <label>Mês final
+            <select name="end_month" onchange="document.getElementById('spending-period').value='months'">
+                <option value="">Escolha o mês</option>
+                {% for m in available_months %}<option value="{{ m }}" {% if m == range_end_month %}selected{% endif %}>{{ month_title(m) }}</option>{% endfor %}
+            </select>
+        </label>
         <label>Categoria
             <select name="category">
                 <option value="">Todas as categorias</option>
@@ -150,7 +161,7 @@
     {% set grand = totals | sum(attribute='total') %}
     {% for row in totals %}
         <tr>
-            <td><a href="/?category={{ row.category | urlencode }}{% if category_link_query %}&amp;{{ category_link_query }}{% endif %}">{{ row.category | cat }}</a></td>
+            <td><a class="category-chip category-tag" href="/?category={{ row.category | urlencode }}{% if category_link_query %}&amp;{{ category_link_query }}{% endif %}">{{ row.category | cat }}</a></td>
             <td class="num">{{ row.n }}</td>
             <td class="num">{{ money(row.total) }}</td>
             <td>{{ bars.share(row.total, grand) }}</td>
@@ -293,6 +304,36 @@
         <a class="inline-action" href="{{ all_url }}">mostrar todas ({{ total_count }})</a></span>
 </div>
 {% endif %}
+
+{% else %}
+<p class="muted">Nada aqui ainda. <a href="/upload">Importe uma captura</a> para começar,
+ou adicione uma linha manualmente abaixo.</p>
+{% endif %}
+
+<details>
+    <summary>Adicionar lançamento manualmente</summary>
+    <fieldset>
+        <legend>Novo lançamento</legend>
+        <form method="post" action="/transactions/new" class="form-row">
+            <label>Data <input type="date" name="date" value="{{ today }}" required></label>
+            <label>Hora <input type="time" name="time"></label>
+            <label>Cartão <select name="bank" required>
+                <option value="">— escolha o cartão —</option>
+                {% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
+            </select></label>
+            <label>Estabelecimento <input type="text" name="merchant" size="24" required></label>
+            <label>Valor <input type="text" name="amount" size="10" placeholder="24,90" required></label>
+            <label>Categoria
+                <select name="category">
+                    <option value="">(adivinhar para mim)</option>
+                    {% for c in all_categories %}<option value="{{ c }}">{{ c | cat }}</option>{% endfor %}
+                </select>
+            </label>
+            <button type="submit">Adicionar</button>
+        </form>
+    </fieldset>
+</details>
+</div>
 <script>
 function picks() { return document.querySelectorAll('#bulkform input[name="tx_ids"]'); }
 
@@ -331,33 +372,83 @@ function confirmBulk() {
     return confirm('Alterar ' + n + ' lançamento(s) para ' + changes.join(' e ') + '?');
 }
 </script>
-{% else %}
-<p class="muted">Nada aqui ainda. <a href="/upload">Importe uma captura</a> para começar,
-ou adicione uma linha manualmente abaixo.</p>
-{% endif %}
-
-<details>
-    <summary>Adicionar lançamento manualmente</summary>
-    <fieldset>
-        <legend>Novo lançamento</legend>
-        <form method="post" action="/transactions/new" class="form-row">
-            <label>Data <input type="date" name="date" value="{{ today }}" required></label>
-            <label>Hora <input type="time" name="time"></label>
-            <label>Cartão <select name="bank" required>
-                <option value="">— escolha o cartão —</option>
-                {% for b in card_banks %}<option value="{{ b }}">{{ b }}</option>{% endfor %}
-            </select></label>
-            <label>Estabelecimento <input type="text" name="merchant" size="24" required></label>
-            <label>Valor <input type="text" name="amount" size="10" placeholder="24,90" required></label>
-            <label>Categoria
-                <select name="category">
-                    <option value="">(adivinhar para mim)</option>
-                    {% for c in all_categories %}<option value="{{ c }}">{{ c | cat }}</option>{% endfor %}
-                </select>
-            </label>
-            <button type="submit">Adicionar</button>
-        </form>
-    </fieldset>
-</details>
+<script>
+(function () {
+    var CONTENT_ID = 'dashboard-content';
+    function setBusy(on) {
+        var content = document.getElementById(CONTENT_ID);
+        if (content) content.setAttribute('aria-busy', on ? 'true' : 'false');
+    }
+    async function loadPartial(url, push) {
+        var content = document.getElementById(CONTENT_ID);
+        if (!content) { window.location.href = url; return; }
+        setBusy(true);
+        try {
+            var response = await fetch(url, {headers: {'X-Requested-With': 'partial'}});
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            var html = await response.text();
+            var doc = new DOMParser().parseFromString(html, 'text/html');
+            var next = doc.getElementById(CONTENT_ID);
+            if (!next) { window.location.href = url; return; }
+            content.innerHTML = next.innerHTML;
+            var newTitle = doc.querySelector('title');
+            if (newTitle) document.title = newTitle.textContent;
+            if (push) history.pushState({}, '', url);
+        } catch (error) {
+            window.location.href = url;
+        } finally {
+            setBusy(false);
+        }
+    }
+    function submitFilters(form) {
+        var params = new URLSearchParams(new FormData(form));
+        for (var key of Array.from(params.keys())) {
+            if (params.get(key) === '') params.delete(key);
+        }
+        var action = form.getAttribute('action') || '/';
+        var query = params.toString();
+        loadPartial(action + (query ? '?' + query : ''), true);
+    }
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (form && form.id === 'spending-filters') {
+            event.preventDefault();
+            submitFilters(form);
+        }
+    });
+    document.addEventListener('change', function (event) {
+        var target = event.target;
+        if (!target || !target.closest) return;
+        var form = target.closest('#spending-filters');
+        if (!form) return;
+        if (target.name === 'start_month' || target.name === 'end_month') {
+            var period = document.getElementById('spending-period');
+            if (period) period.value = 'months';
+            var start = form.querySelector('select[name="start_month"]');
+            var end = form.querySelector('select[name="end_month"]');
+            if (start && end) {
+                if (target.name === 'start_month' && start.value && !end.value) end.value = start.value;
+                if (target.name === 'end_month' && end.value && !start.value) start.value = end.value;
+            }
+            submitFilters(form);
+        } else if (['category', 'bank', 'ferias'].indexOf(target.name) >= 0) {
+            submitFilters(form);
+        }
+    });
+    document.addEventListener('click', function (event) {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey ||
+            event.ctrlKey || event.shiftKey || event.altKey) return;
+        var link = event.target.closest('a');
+        if (!link || link.target || !link.closest('#' + CONTENT_ID)) return;
+        var url = new URL(link.href, window.location.href);
+        if (url.origin !== window.location.origin || url.pathname !== '/') return;
+        event.preventDefault();
+        loadPartial(url.pathname + url.search, true);
+    });
+    window.addEventListener('popstate', function () {
+        loadPartial(window.location.pathname + window.location.search, false);
+    });
+})();
+</script>
 {% endblock %}
 

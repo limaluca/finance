@@ -80,13 +80,18 @@ def run() -> int:
 
             default_body = main.dashboard(_request("/")).body.decode("utf-8")
             all_body = main.dashboard(_request("/", query="period=all")).body.decode("utf-8")
-            old_body = main.dashboard(_request(
-                "/", query=urlencode({"start": old_day, "end": old_day}))).body.decode("utf-8")
-            check("Gastos replaces the statement picker with a date range and presets",
+            old_month = old_day[:7]
+            month_query = urlencode({"period": "months", "start_month": old_month,
+                                     "end_month": old_month})
+            old_body = main.dashboard(_request("/", query=month_query)).body.decode("utf-8")
+            check("Gastos uses month selectors with data months and presets",
                   '<select name="statement"' not in default_body
-                  and 'name="start"' in default_body and 'name="end"' in default_body
-                  and "Fatura aberta" in default_body and "Todo o período" in default_body)
-            check("all-time and custom date ranges filter the expense list",
+                  and '<select name="start_month"' in default_body
+                  and '<select name="end_month"' in default_body
+                  and 'type="date" name="start"' not in default_body
+                  and "Fatura aberta" in default_body and "Todo o período" in default_body
+                  and "Exportar tudo" not in default_body)
+            check("all-time and month-range filters update the expense list",
                   "Mercado teste" in default_body and "Hotel antigo" not in default_body
                   and "Mercado teste" in all_body and "Hotel antigo" in all_body
                   and "Hotel antigo" in old_body and "Mercado teste" not in old_body)
@@ -97,19 +102,33 @@ def run() -> int:
                   and 'value="Itaú"' in default_panel and 'value="Inter"' not in default_panel
                   and 'value="Travel"' in all_panel and 'value="Inter"' in all_panel
                   and 'value="Pets"' not in all_panel and 'value="BB"' not in all_panel)
+            check("month selectors only offer months present in the data",
+                  f'value="{old_month}"' in all_panel
+                  and f'value="{date.today().strftime("%Y-%m")}"' in all_panel
+                  and '<option value="2020-01"' not in all_panel)
             export_all = main.export_csv(_request("/export.csv", query="period=all"))
             export_old = main.export_csv(_request(
-                "/export.csv", query=urlencode({"start": old_day, "end": old_day})))
+                "/export.csv", query=month_query))
             export_bank = main.export_csv(_request(
                 "/export.csv", query="period=all&bank=Inter"))
-            check("CSV export follows all-time, custom range and bank filters",
+            check("CSV export follows all-time, month range and bank filters",
                   "Hotel antigo" in export_all.body.decode()
                   and "Mercado teste" in export_all.body.decode()
                   and "Hotel antigo" in export_old.body.decode()
                   and "Mercado teste" not in export_old.body.decode()
                   and "Hotel antigo" in export_bank.body.decode()
                   and "Mercado teste" not in export_bank.body.decode()
-                  and "spending-all.csv" in export_all.headers.get("content-disposition", ""))
+                  and "spending-all.csv" in export_all.headers.get("content-disposition", "")
+                  and f"spending-{old_month}_{old_month}.csv" in export_old.headers.get("content-disposition", ""))
+            check("Gastos filters update through partial content without a page reload",
+                  'id="dashboard-content"' in default_body
+                  and 'id="spending-filters"' in default_body
+                  and "fetch(url" in default_body and "history.pushState" in default_body)
+            check("category links are tags instead of underlined text",
+                  'class="category-chip category-tag"' in default_body)
+            base_css = (Path(__file__).resolve().parent.parent / "app" / "static" / "style.css").read_text()
+            check("numeric table headers align with right-aligned values",
+                  "table.grid th.num { text-align: right; }" in base_css)
 
             dash = main.dashboard(_request("/", query="statement=2027-01"))
             dash_body = dash.body.decode("utf-8")

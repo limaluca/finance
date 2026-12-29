@@ -62,10 +62,13 @@ the modern Calm and retro Pixel themes.
 - Screenshot ingestion with OCR and parsers for Wallet, bank lists, C6, Itaú and
   Inter; duplicate detection and pending approval batches; CSV export/import.
 - Spending totals and category breakdowns; bank-specific statement cycles;
-  bill reminders and paid-state tracking. **Gastos** filters by a date range
-  with **Fatura aberta** and **Todo o período** presets (legacy statement links
-  still resolve), and bank/category/Férias filter options come only from the
-  data in that window. CSV export follows the active date range and filters.
+  bill reminders and paid-state tracking. **Gastos** filters by **Fatura
+  aberta** / **Todo o período** presets or a month-range selection whose month
+  menus only list months present in the data (legacy statement links still
+  resolve), and bank/category/Férias filter options come only from the data in
+  that window. Category breakdown links are displayed as tags. Applying filters
+  refreshes only the results region via fetch/History API instead of reloading
+  the page; CSV export follows the active range and filters.
 - Installment plans anchored by first month and total installments; linked
   current charges are not double-counted. Subscriptions and fixed expenses are
   tracked monthly; fixed payments reset each month.

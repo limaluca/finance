@@ -257,31 +257,58 @@ def _rows_to_show(request: Request, total: int) -> int:
     return max(PAGE_SIZE, min(asked, total))
 
 
+def _valid_month(value) -> str | None:
+    value = (value or "").strip()
+    if len(value) != 7 or value[4] != "-":
+        return None
+    try:
+        parsed = date.fromisoformat(value + "-01")
+    except ValueError:
+        return None
+    return parsed.strftime("%Y-%m") if parsed.strftime("%Y-%m") == value else None
+
+
+def _month_bounds(month: str) -> tuple[str, str]:
+    year, number = int(month[:4]), int(month[5:7])
+    last = calendar.monthrange(year, number)[1]
+    return f"{month}-01", f"{month}-{last:02d}"
+
+
 def _spending_range(params, today: date, main_bank: str) -> dict:
-    """Resolve the Gastos date window from range presets, dates or legacy statement."""
+    """Resolve the Gastos date window from presets, month range or legacy dates."""
     building = statement.current_statement(today, bank=main_bank)
     open_start, open_end = statement.statement_period(building, bank=main_bank)
     period = (params.get("period") or "").strip().lower()
-    has_dates = "start" in params or "end" in params
     legacy = (params.get("statement") or params.get("month") or "").strip() or None
     legacy_statement = None
-    if has_dates:
-        start = parsing.parse_date_input(params.get("start") or "")
-        end = parsing.parse_date_input(params.get("end") or "")
-        if start and end and start > end:
-            start, end = end, start
-        if start is None and end is None:
-            mode = "all"
-        elif start == open_start and end == open_end:
-            mode = "open"
-        else:
-            mode = "custom"
-    elif period == "all":
+    start_month = _valid_month(params.get("start_month"))
+    end_month = _valid_month(params.get("end_month"))
+    old_start = parsing.parse_date_input(params.get("start") or "") if "start" in params else None
+    old_end = parsing.parse_date_input(params.get("end") or "") if "end" in params else None
+
+    if period == "all":
         start = end = None
         mode = "all"
     elif period == "open":
         start, end = open_start, open_end
         mode = "open"
+    elif period == "months" or start_month or end_month:
+        start_month = start_month or end_month
+        end_month = end_month or start_month
+        if start_month is None:
+            start, end = open_start, open_end
+            mode = "open"
+        else:
+            if start_month > end_month:
+                start_month, end_month = end_month, start_month
+            start, _ = _month_bounds(start_month)
+            _, end = _month_bounds(end_month)
+            mode = "months"
+    elif old_start or old_end:
+        start, end = old_start, old_end
+        if start and end and start > end:
+            start, end = end, start
+        mode = "custom" if (start or end) else "all"
     elif legacy:
         try:
             start, end = statement.statement_period(legacy, bank=main_bank)
@@ -294,6 +321,8 @@ def _spending_range(params, today: date, main_bank: str) -> dict:
         start, end = open_start, open_end
         mode = "open"
 
+    start_month_value = start[:7] if start else None
+    end_month_value = end[:7] if end else None
     range_params: dict[str, str] = {}
     if mode == "all":
         range_params["period"] = "all"
@@ -301,6 +330,13 @@ def _spending_range(params, today: date, main_bank: str) -> dict:
     elif mode == "open":
         range_params["period"] = "open"
         selected_period = statement.period_label(building, bank=main_bank)
+    elif mode == "months":
+        range_params = {"period": "months", "start_month": start_month,
+                        "end_month": end_month}
+        if start_month == end_month:
+            selected_period = month_title(start_month)
+        else:
+            selected_period = f"{month_title(start_month)} – {month_title(end_month)}"
     elif mode == "statement":
         range_params["statement"] = legacy_statement
         selected_period = statement.period_label(legacy_statement, bank=main_bank)
@@ -314,12 +350,15 @@ def _spending_range(params, today: date, main_bank: str) -> dict:
         "mode": mode,
         "start": start,
         "end": end,
+        "start_month": start_month_value,
+        "end_month": end_month_value,
         "building": building,
         "legacy_statement": legacy_statement,
         "open_start": open_start,
         "open_end": open_end,
         "range_params": range_params,
         "selected_period": selected_period,
+        "form_period": mode if mode in ("open", "all") else "months",
     }
 
 
@@ -468,8 +507,10 @@ def dashboard(request: Request):
         open_preset_url=open_preset_url,
         all_preset_url=all_preset_url,
         range_mode=range_mode,
-        range_start_value=range_start or "",
-        range_end_value=range_end or "",
+        range_form_period=range_info["form_period"],
+        range_start_month=range_info["start_month"] or "",
+        range_end_month=range_info["end_month"] or "",
+        available_months=db.available_months(),
         legacy_statement=range_info["legacy_statement"],
         recurring_other_count=recurring_other_count,
         card_banks=card_banks,
@@ -1126,6 +1167,8 @@ def export_csv(request: Request):
         stamp = "all"
     elif info["mode"] == "open":
         stamp = info["building"]
+    elif info["mode"] == "months":
+        stamp = f"{info['start_month']}_{info['end_month']}"
     elif info["mode"] == "statement":
         stamp = info["legacy_statement"]
     else:

@@ -125,34 +125,52 @@
 
 <fieldset id="category-rules">
     <legend>Regras de categoria</legend>
-    <p>Estas regras casam parte do nome do estabelecimento e escolhem a categoria nas próximas importações. A regra mais específica ganha.</p>
-    <p><a href="/docs/category-rules-guide" target="_blank" rel="noopener">Ler o guia de regras de categoria</a></p>
-    {% if rules %}
-    <div class="cards">
-        {% for rule in rules %}
-        <details class="card">
-            <summary><b>{{ rule.pattern }}</b> &rarr; {{ rule.category | cat }} <span class="muted">({{ rule.hits }} correção(ões))</span></summary>
-            <form method="post" action="/settings/category-rules/save" class="form-row">
-                <input type="hidden" name="previous_pattern" value="{{ rule.pattern }}">
-                <label>Texto do estabelecimento contém <input type="text" name="pattern" value="{{ rule.pattern }}" required></label>
-                <label>Categoria <select name="category">{% for category in all_categories %}<option value="{{ category }}" {% if category == rule.category %}selected{% endif %}>{{ category | cat }}</option>{% endfor %}</select></label>
-                <button type="submit">Salvar regra</button>
-            </form>
-            <form method="post" action="/rules/delete" onsubmit="return confirm('Excluir esta regra de categoria?')">
-                <input type="hidden" name="pattern" value="{{ rule.pattern }}">
-                <button type="submit">Excluir regra</button>
-            </form>
-            <p class="muted">Atualizada em: {{ rule.updated_at.replace('T', ' ')[:16] }}</p>
-        </details>
-        {% endfor %}
-    </div>
-    {% else %}<p class="muted">Nenhuma regra aprendida ainda. As palavras-chave padrão continuam ativas.</p>{% endif %}
-    <details><summary>Adicionar regra de categoria</summary>
-        <form method="post" action="/settings/category-rules/save" class="form-row">
-            <label>Texto do estabelecimento contém <input type="text" name="pattern" placeholder="ex.: sesc turismo" required></label>
-            <label>Categoria <select name="category">{% for category in all_categories %}<option value="{{ category }}">{{ category | cat }}</option>{% endfor %}</select></label>
+    <details class="category-rules-panel" {% if error %}open{% endif %}>
+        <summary>Regras aprendidas <span class="badge">{{ rules|length }}</span></summary>
+        <p class="hint">Quando parte do nome de um estabelecimento aparece aqui, a próxima importação já usa esta categoria.</p>
+        {% if rules %}
+        <table class="grid rule-list-table">
+            <thead>
+                <tr><th>Se o estabelecimento contiver</th><th>Categoria</th><th class="num">Acertos</th><th></th></tr>
+            </thead>
+            <tbody>
+            {% for rule in rules %}
+                <tr>
+                    <td><code class="rule-pattern">{{ rule.pattern }}</code></td>
+                    <td><span class="category-chip">{{ rule.category | cat }}</span></td>
+                    <td class="num">{{ rule.hits }}</td>
+                    <td class="num rule-actions">
+                        <details class="rule-edit">
+                            <summary class="row-action">editar</summary>
+                            <div class="rule-edit-panel">
+                                <form method="post" action="/settings/category-rules/save" class="form-row">
+                                    <input type="hidden" name="previous_pattern" value="{{ rule.pattern }}">
+                                    <label>Texto do estabelecimento contém <input type="text" name="pattern" value="{{ rule.pattern }}" required></label>
+                                    <label>Categoria <select name="category">{% for category in all_categories %}<option value="{{ category }}" {% if category == rule.category %}selected{% endif %}>{{ category | cat }}</option>{% endfor %}</select></label>
+                                    <button type="submit">Salvar regra</button>
+                                </form>
+                                <p class="hint">Atualizada em {{ rule.updated_at.replace('T', ' ')[:16] }}</p>
+                            </div>
+                        </details>
+                        <form method="post" action="/rules/delete" style="display:inline"
+                              onsubmit="return confirm('Excluir esta regra de categoria?')">
+                            <input type="hidden" name="pattern" value="{{ rule.pattern }}">
+                            <button type="submit" class="link row-action danger">excluir</button>
+                        </form>
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        {% else %}<p class="muted">Nenhuma regra aprendida ainda. As palavras-chave padrão continuam ativas.</p>{% endif %}
+        <form method="post" action="/settings/category-rules/save" class="form-row add-rule-form">
+            <label>Se o estabelecimento contiver
+                <input type="text" name="pattern" placeholder="ex.: sesc turismo" required></label>
+            <label>Categoria
+                <select name="category">{% for category in all_categories %}<option value="{{ category }}">{{ category | cat }}</option>{% endfor %}</select></label>
             <button type="submit">Adicionar regra</button>
         </form>
+        <p class="hint"><a href="/docs/category-rules-guide" target="_blank" rel="noopener">Como funcionam as regras de categoria</a></p>
     </details>
 </fieldset>
 
@@ -165,6 +183,14 @@
             <span class="resource-copy">
                 <b>Férias</b>
                 <span class="resource-description">Adiantamento de férias, gastos do período e saldo restante.</span>
+            </span>
+            <span class="resource-arrow" aria-hidden="true">&rarr;</span>
+        </a>
+        <a class="resource-card" href="/upload">
+            <span class="resource-icon" aria-hidden="true">{{ icons.icon('upload', 22) }}</span>
+            <span class="resource-copy">
+                <b>Importar capturas</b>
+                <span class="resource-description">Enviar screenshots deste computador; pelo Telegram elas já chegam no histórico.</span>
             </span>
             <span class="resource-arrow" aria-hidden="true">&rarr;</span>
         </a>

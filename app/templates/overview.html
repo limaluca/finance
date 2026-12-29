@@ -85,16 +85,33 @@
         <div class="card"><span class="label">Cobradas em {{ month }}</span><span class="value">{% if installments.due_count %}{{ money(installments.monthly_cents) }}{% else %}Sem parcelas no mês{% endif %}</span></div>
         <div class="card"><span class="label">Ainda por vir</span>{% if installments.pending_installments %}<span class="value">{{ installments.pending_installments }} parcela(s)</span><span class="label">{{ money(installments.pending_cents) }}</span>{% else %}<span class="value">Sem parcelas restantes</span>{% endif %}</div>
     </div>
-    {% if ending_soon %}<h3>Planos que terminam em até três meses</h3>
-    <ul>{% for plan in ending_soon %}<li>{{ plan.description }} ({{ plan.bank }}) &mdash; {{ plan.last_month }}</li>{% endfor %}</ul>
+    {% if ending_soon %}
+    <h3>Planos que terminam em até três meses</h3>
+    <div class="ending-plan-grid">
+        {% for plan in ending_soon %}
+        <div class="ending-plan-card">
+            <span class="ending-plan-date">{{ month_title(plan.last_month) }}</span>
+            <b>{{ plan.description }}</b>
+            <span class="ending-plan-meta">{{ plan.bank }} &middot; {{ money(plan.monthly_cents, plan.currency) }}/mês</span>
+        </div>
+        {% endfor %}
+    </div>
     {% else %}<p class="muted">Nenhum plano termina nos próximos três meses.</p>{% endif %}
     {% if installment_history %}<h3>Parcelas por mês de fatura</h3>
-    <div class="overview-bars">
+    <div class="installment-timeline">
         {% for row in installment_history %}
-        <div class="overview-bar-row"><span class="overview-bar-label">{{ row.month }}</span>
-            <span class="overview-track"><span style="width:{{ row.width }}%"></span></span>
-            <b>{{ money(row.total) }}</b>
-            {% if row.ending %}<span class="hint">Termina: {{ row.ending | join(', ') }}</span>{% endif %}
+        <div class="installment-month">
+            <div class="installment-month-head">
+                <span class="installment-month-label">{{ row.month }}</span>
+                <b>{{ money(row.total) }}</b>
+            </div>
+            <div class="overview-track"><span style="width:{{ row.width }}%"></span></div>
+            {% if row.ending %}
+            <div class="ending-chips">
+                <span class="ending-chips-label">termina</span>
+                {% for name in row.ending %}<span class="ending-chip">{{ name }}</span>{% endfor %}
+            </div>
+            {% endif %}
         </div>
         {% endfor %}
     </div>{% endif %}

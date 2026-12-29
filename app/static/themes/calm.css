@@ -750,3 +750,10 @@ table.grid .meter { width: 58px; }
 
 .summary-card-row .card .value { font-size: 20px; white-space: nowrap; }
 .summary-card-row .card.big .value { font-size: 22px; }
+
+.ending-plan-grid { gap: 10px; }
+.ending-plan-card { border-radius: 14px; padding: 10px 12px; }
+.ending-plan-date { background: #F0E9E1; border: 1px solid #E1D6CA; color: #7A4A32; }
+.ending-chip { background: #F0E9E1; border: 1px solid #E1D6CA; color: #7A4A32; }
+.rule-edit-panel { border-radius: 14px; box-shadow: 0 14px 38px rgba(58, 42, 33, 0.18); padding: 12px; }
+.category-chip { background: #EFE5DB; border: 1px solid #D9C9BA; color: #5D3A28; }

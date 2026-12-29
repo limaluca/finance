@@ -141,7 +141,7 @@ You do **not** put image files in a folder. Everything goes through the browser:
 
 1. Screenshot your purchases on your phone.
 2. Get the images onto this computer (AirDrop, iCloud Photos, Messages, USB, …).
-3. Open <http://127.0.0.1:8000/upload> and **drag them all in at once**, or click to
+3. Open <http://127.0.0.1:8000/upload> — or **Configurações → Recursos secundários → Importar capturas** — and **drag them all in at once**, or click to
    choose several files.
 4. Every image is read into one batch and shown on a **confirm** screen: each purchase
    with its date, time, merchant, amount and category, all editable.

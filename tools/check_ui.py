@@ -122,11 +122,25 @@ def run() -> int:
 
             ferias_body = main.verbas_page(_request("/ferias")).body.decode("utf-8")
             csv_body = main.import_csv_form(_request("/import-csv")).body.decode("utf-8")
+            upload_body = main.upload_form(_request("/upload")).body.decode("utf-8")
             check("secondary pages have an explicit back link to Settings",
                   'Voltar para Configurações' in ferias_body
                   and 'Voltar para Configurações' in csv_body
+                  and 'Voltar para Configurações' in upload_body
                   and 'href="/settings"' in ferias_body
-                  and 'href="/settings"' in csv_body)
+                  and 'href="/settings"' in csv_body
+                  and 'href="/settings"' in upload_body)
+
+            db.save_merchant_rule("padaria central", "Food & Dining")
+            rules_body = main.settings_page(_request("/settings")).body.decode("utf-8")
+            check("category rules use a collapsible, readable table",
+                  'class="category-rules-panel"' in rules_body
+                  and 'rule-list-table' in rules_body
+                  and 'class="rule-pattern">padaria central</code>' in rules_body
+                  and 'class="category-chip">Alimentação</span>' in rules_body
+                  and 'class="rule-edit"' in rules_body
+                  and 'row-action danger">excluir</button>' in rules_body
+                  and 'class="form-row add-rule-form"' in rules_body)
 
             summary = main.summary_page(_request("/summary")).body.decode("utf-8")
             month = commitments.this_month()
@@ -142,8 +156,15 @@ def run() -> int:
                   and main.month_title(next_month) + " &raquo;" in monthbar)
             check("Summary cards keep currency values together",
                   'class="nowrap"' in summary)
-            check("Summary status bar groups currency and local state",
-                  'class="status-meta"' in summary and "&middot; Local" in summary)
+            check("Summary removes the bottom status bar and footer clutter",
+                  'class="statusbar"' not in summary
+                  and 'class="footer"' not in summary
+                  and 'status-meta' not in summary
+                  and 'melhor visualizado em 1024x768' not in summary)
+            dashboard_body = main.dashboard(_request("/")).body.decode("utf-8")
+            check("bottom status bar and footer are gone across pages",
+                  'class="statusbar"' not in dashboard_body
+                  and 'class="footer"' not in dashboard_body)
     finally:
         config.DB_PATH, config.UPLOAD_DIR = old_db, old_uploads
 

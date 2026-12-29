@@ -700,3 +700,9 @@ table.grid .meter { width: 54px; }
 
 .summary-card-row .card .value { font-size: 18px; white-space: nowrap; }
 .summary-card-row .card.big .value { font-size: 21px; }
+
+.ending-plan-card { box-shadow: 2px 2px 0 #1A1A1A; }
+.ending-plan-date { background: #1A1A1A; border: 1px solid #1A1A1A; color: #C8FF5A; }
+.ending-chip { background: #E5E2D8; border: 1px solid #1A1A1A; color: #1A1A1A; }
+.rule-edit-panel { box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.25); padding: 10px; }
+.category-chip { background: #E5E2D8; border: 1px solid #1A1A1A; color: #1A1A1A; }

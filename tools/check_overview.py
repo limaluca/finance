@@ -115,6 +115,10 @@ def run() -> int:
             response_text = response.body.decode("utf-8")
             elapsed_ms = (time.perf_counter() - started) * 1000
             check("overview route renders", response.status_code == 200)
+            check("installments section shows ending-plan cards and month chips",
+                  'class="ending-plan-card"' in response_text
+                  and 'class="installment-timeline"' in response_text
+                  and 'class="ending-chip">Test plan</span>' in response_text)
             check("Summary total includes the four existing components",
                   "R$ 324,00" in response_text)
             check("empty income and savings states",

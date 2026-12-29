@@ -1986,8 +1986,11 @@ def overview_page(request: Request):
         row["width"] = row["total"] * 100 / installment_max if installment_max else 0
 
     ending_soon_end = db.shift_month(month, 2)
-    ending_soon = [plan for plan in installment_plans
-                   if plan.last_month >= month and plan.last_month <= ending_soon_end]
+    ending_soon = sorted(
+        (plan for plan in installment_plans
+         if plan.last_month >= month and plan.last_month <= ending_soon_end),
+        key=lambda plan: (plan.last_month, -plan.monthly_cents,
+                          plan.description.casefold()))
     subscriptions_by_bank = {}
     for item in subscription_rows:
         bucket = subscriptions_by_bank.setdefault(

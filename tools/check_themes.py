@@ -76,19 +76,23 @@ def run() -> int:
                   'name="theme" value="calm"' in settings_body
                   and 'name="theme" value="pixel"' in settings_body
                   and 'name="theme" value="win2001"' in settings_body)
-            check("Settings links to secondary Férias and Importar CSV resources",
+            check("Settings links to secondary Férias, capturas and CSV resources",
                   "Recursos secundários" in settings_body
                   and 'href="/ferias"' in settings_body
+                  and 'href="/upload"' in settings_body
                   and 'href="/import-csv"' in settings_body
-                  and "Importar CSV" in settings_body)
+                  and "Importar CSV" in settings_body
+                  and "Importar capturas" in settings_body)
             page = main.dashboard(_request("/")).body.decode("utf-8")
             check("Calm is rendered with its stylesheet",
                   'data-theme="calm"' in page
                   and "/static/themes/calm.css" in page)
             nav = page.split('<nav class="menubar"', 1)[1].split("</nav>", 1)[0]
-            check("main menu hides Férias and Importar CSV",
+            check("main menu hides Férias, capturas and Importar CSV",
                   'href="/ferias"' not in nav and 'href="/import-csv"' not in nav
+                  and 'href="/upload"' not in nav
                   and "Férias" not in nav and "Importar CSV" not in nav
+                  and "Importar capturas" not in nav
                   and 'href="/summary"' in nav and 'href="/settings"' in nav)
             rendered = {"calm": page}
 

@@ -78,9 +78,9 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
             </form>
         </details>
 
-        <h3>Lançamentos nas férias ({{ v.assigned|length }})</h3>
+        <h2 class="subsection-title">Lançamentos nas férias ({{ v.assigned|length }})</h2>
         {% if v.assigned %}
-        <table class="grid">
+        <div class="table-scroll"><table class="grid">
             <thead>
                 <tr><th>Data</th><th>Estabelecimento</th><th>Cartão</th>
                     <th>Categoria</th><th class="num">Valor</th><th></th></tr>
@@ -103,13 +103,13 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
                 </tr>
             {% endfor %}
             </tbody>
-        </table>
+        </table></div>
         {% else %}
         <p class="muted">Nenhum lançamento nas férias ainda. Marque abaixo os que saíram desse dinheiro.</p>
         {% endif %}
 
         {% if v.show_suggestions %}
-        <h3>Sugestões no período ({{ v.suggestions|length }})</h3>
+        <h2 class="subsection-title">Sugestões no período ({{ v.suggestions|length }})</h2>
         {% if v.suggestions %}
         <p class="hint">Lançamentos sem férias entre {{ v.start_date }} e {{ v.end_date }}.
         Cobranças marcadas como <b>assinatura</b> ou <b>parcela</b> aparecem com selo para
@@ -120,7 +120,7 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
                 <button type="button" onclick="feriaTick({{ v.id }}, false)">Desmarcar todos</button>
                 <span id="feria-count-{{ v.id }}" class="hint">0 selecionados</span>
             </div>
-            <table class="grid">
+            <div class="table-scroll"><table class="grid">
                 <thead>
                     <tr><th><input type="checkbox" id="feria-all-{{ v.id }}"
                             onclick="feriaTick({{ v.id }}, this.checked)"
@@ -147,7 +147,7 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
                         <th class="num" id="feria-total-{{ v.id }}">{{ money(0) }}</th>
                     </tr>
                 </tfoot>
-            </table>
+            </table></div>
             <p><button type="submit">Adicionar selecionados às férias</button></p>
         </form>
         {% else %}

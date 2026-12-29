@@ -40,7 +40,7 @@
 {% endif %}
 
 {% if expenses %}
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead>
         <tr>
             <th>Pago?</th><th>Despesa</th><th class="num">Valor</th>
@@ -85,7 +85,7 @@
             <th></th>
         </tr>
     </tfoot>
-</table>
+</table></div>
 <p class="hint">
     Clique numa caixa para alternar a conta entre pendente e paga. A marcação vale só
     para {{ month }} &mdash; {{ next_month }} recomeça pendente com a mesma lista.

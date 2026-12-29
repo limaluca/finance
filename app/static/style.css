@@ -325,6 +325,7 @@ a.app-brand:visited, a.app-brand:hover { color: inherit; }
 h1 { color: var(--heading-fg); font-size: var(--h1-size); margin: 0 0 8px; }
 h2 { color: var(--heading-fg); font-size: var(--h2-size); margin: 14px 0 6px; }
 h3 { color: var(--heading-fg); font-size: var(--h3-size); margin: 1em 0; }
+h2.subsection-title { font-size: var(--h3-size); margin: 10px 0 5px; }
 h1 + p, h2 + p { margin-top: 0; }
 
 .statusbar {
@@ -355,6 +356,7 @@ h1 + p, h2 + p { margin-top: 0; }
 
 fieldset {
     background: var(--fieldset-bg);
+    min-width: 0;
     border: var(--fieldset-border);
     border-radius: var(--fieldset-radius);
     margin: 0 0 10px;
@@ -1106,3 +1108,13 @@ table.grid.rule-list-table { margin: 6px 0 10px; overflow: visible; }
     font-size: 10px;
     padding: 1px 7px;
 }
+
+/* --- responsive table scroll ------------------------------------------ */
+
+.table-scroll {
+    max-width: 100%;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+.table-scroll > table.grid { min-width: 100%; }

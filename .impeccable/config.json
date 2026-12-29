@@ -1,0 +1,19 @@
+{
+  "detector": {
+    "ignoreRules": [
+      "cream-palette",
+      "nested-cards",
+      "codex-grid-background",
+      "repeating-stripes-gradient"
+    ],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-29T12:54:31.406Z",
+        "reason": "Calm theme follows the pinned Inter reference from the approved inspo board"
+      }
+    ]
+  }
+}

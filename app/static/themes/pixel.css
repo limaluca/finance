@@ -361,7 +361,7 @@ pre.raw { border: 1px solid #1A1A1A; }
 .window-section {
     background: #1A1A1A;
     color: #F8F5EC;
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.06em;
     padding: 4px 8px;
@@ -706,3 +706,42 @@ table.grid .meter { width: 54px; }
 .ending-chip { background: #E5E2D8; border: 1px solid #1A1A1A; color: #1A1A1A; }
 .rule-edit-panel { box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.25); padding: 10px; }
 .category-chip { background: #E5E2D8; border: 1px solid #1A1A1A; color: #1A1A1A; }
+
+/* --- Impeccable polish: interaction states and typography ------------- */
+
+body { caret-color: #1A1A1A; }
+::selection { background: #1A1A1A; color: #C8FF5A; }
+a { text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid #1A1A1A; outline-offset: 2px; box-shadow: 0 0 0 4px #C8FF5A; }
+h1, h2, h3 { text-wrap: balance; }
+p, li, dd { text-wrap: pretty; }
+.card .value, td.num, .num, .installment-month-head b, .overview-bar-row b { font-variant-numeric: tabular-nums; }
+.hint { font-size: 11px; }
+.brand-subtitle { font-size: 10px; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* --- Impeccable follow-up: prose measure and overview state labels ----- */
+.content > p, .content > .hint, .overview-section > p, .overview-section > .hint,
+fieldset > p, fieldset > .hint { max-width: 62ch; }
+.content li { max-width: 62ch; }
+.state { font-size: 11px; }
+
+
+@media (max-width: 760px) {
+    .summary-card-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .summary-card-row .card .value { font-size: 17px; white-space: normal; overflow-wrap: anywhere; }
+    .summary-card-row .card.big .value { font-size: 19px; }
+    .summary-card-row .card .label { min-width: 0; overflow-wrap: anywhere; }
+    .summary-card-row .card .label .nowrap { white-space: normal; }
+    .overview-bar-row { grid-template-columns: minmax(72px, 110px) minmax(35px, 1fr); }
+    .overview-bar-row > b { grid-column: 1 / -1; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+    .window-section { font-size: 12px; }
+}

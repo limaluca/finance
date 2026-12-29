@@ -10,3 +10,9 @@ Project-local copies of these upstream projects, loaded from `opencode.json`:
 Only the runtime files needed by OpenCode are vendored (plugin code, skills, commands,
 Ponytail's instruction/config helpers, licenses). To update, replace the respective
 vendor folder from a fresh upstream checkout with the same layout.
+
+Also installed at project level:
+
+- `../skills/impeccable/` and `../commands/impeccable.md` — https://github.com/pbakaus/impeccable
+  (v4.13.22, commit `814eac1833422d0d17069e36d81cffcf32acd73e`, Apache-2.0).
+  OpenCode copies the skill, references, engine scripts and the `/impeccable` command.

@@ -148,7 +148,7 @@
 
 {% if totals %}
 <h2>Por categoria</h2>
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead>
         <tr><th>Categoria</th><th class="num">Itens</th><th class="num">Total</th><th>Participação</th></tr>
     </thead>
@@ -163,13 +163,13 @@
         </tr>
     {% endfor %}
     </tbody>
-</table>
+</table></div>
 {% endif %}
 {% if verba_totals.rows %}
 <details class="fieldset-toggle" open>
     <summary>Férias nesta fatura: <b>{{ money(verba_totals.total_cents) }}</b>
         &middot; {{ verba_totals.count }} lançamento(s) marcado(s)</summary>
-    <table class="grid">
+    <div class="table-scroll"><table class="grid">
         <thead>
             <tr><th>Férias</th><th class="num">Itens</th><th class="num">Total</th></tr>
         </thead>
@@ -182,7 +182,7 @@
             </tr>
         {% endfor %}
         </tbody>
-    </table>
+    </table></div>
     <p class="hint">Esses lançamentos continuam contando como despesas normais nas
     categorias e totais. Clique no nome para filtrar a lista.</p>
 </details>
@@ -229,7 +229,7 @@
     </th>
 {%- endmacro %}
 
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead>
         <tr>
             <th class="pick" hidden><input type="checkbox" onclick="tickAll(this.checked)"
@@ -260,7 +260,7 @@
         </tr>
     {% endfor %}
     </tbody>
-</table>
+</table></div>
 </form>
 
 {% if other_transactions %}
@@ -270,7 +270,7 @@
         ({{ other_transactions|length }}) &middot; {{ money(other_total) }}</b></span>
     </summary>
     <p class="hint">Despesas de outros cartões nesta fatura, fora da lista principal de {{ main_bank }}.</p>
-    <table class="grid">
+    <div class="table-scroll"><table class="grid">
         <thead>
             <tr><th>Data</th><th>Dia</th><th>Estabelecimento</th><th>Cartão</th>
                 <th>Categoria</th><th class="num">Valor</th><th></th></tr>
@@ -288,7 +288,7 @@
             </tr>
         {% endfor %}
         </tbody>
-    </table>
+    </table></div>
 </details>
 {% endif %}
 

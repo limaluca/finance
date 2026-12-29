@@ -45,7 +45,7 @@
 <fieldset>
     <legend>Situação deste plano</legend>
     <p>{{ bars.progress(plan.paid, plan.total, 'wide' + (' done' if plan.finished else '')) }}</p>
-    <table class="grid">
+    <div class="table-scroll"><table class="grid">
         <tr><th>Primeira parcela</th><td>{{ month_title(plan.first_month) }}</td></tr>
         <tr><th>Última parcela</th><td>{{ month_title(plan.last_month) }}</td></tr>
         <tr><th>Em {{ month_title(month) }}</th>
@@ -63,7 +63,7 @@
         <tr><th>Falta pagar</th>
             <td>{{ money(plan.remaining_cents, plan.currency) }} em
                 {{ plan.remaining }} mês(es)</td></tr>
-    </table>
+    </table></div>
 </fieldset>
 
 <fieldset>

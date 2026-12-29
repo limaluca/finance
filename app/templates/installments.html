@@ -70,7 +70,7 @@
 {% endif %}
 
 <h2>Por banco</h2>
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead><tr><th>Banco</th><th class="num">Planos</th><th class="num">{{ month_label }}</th><th>Participação</th><th class="num">Falta pagar</th><th>Andamento</th></tr></thead>
     <tbody>
     {% for b in by_bank if b.plan_count %}
@@ -85,7 +85,7 @@
     {% endfor %}
     </tbody>
     <tfoot><tr><th>Todos os bancos</th><th class="num">{{ overall.due_count }}</th><th class="num">{{ money(overall.monthly_cents) }}</th><th></th><th class="num">{{ money(overall.pending_cents) }}</th><th></th></tr></tfoot>
-</table>
+</table></div>
 
 <h2>Todos os planos
     {% if selected_bank %}<span class="muted">- só {{ selected_bank }}</span>{% endif %}
@@ -113,7 +113,7 @@
 </fieldset>
 
 {% if plans %}
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead>
         <tr>
             {% macro sort_header(key, label, extra='') -%}
@@ -162,7 +162,7 @@
             <th colspan="3"></th>
         </tr>
     </tfoot>
-</table>
+</table></div>
 <p class="hint">
     Um plano é guardado como "N parcelas a partir do mês M", então qual parcela está
     no mês é calculado pelo mês que você está vendo. Por isso 9/10 neste mês

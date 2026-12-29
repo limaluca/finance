@@ -1,3 +1,20 @@
+@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/inter-latin.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("../fonts/inter-latin-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 /* Calm — soft rounded surfaces and the terracotta / off-white / sage palette. */
 
 :root {
@@ -388,7 +405,7 @@ pre.raw { border-radius: 12px; padding: 12px; }
     border: 1px solid #E1D6CA;
     border-radius: 999px;
     color: #7A4A32;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     letter-spacing: 0.02em;
     padding: 6px 13px;
@@ -757,3 +774,70 @@ table.grid .meter { width: 58px; }
 .ending-chip { background: #F0E9E1; border: 1px solid #E1D6CA; color: #7A4A32; }
 .rule-edit-panel { border-radius: 14px; box-shadow: 0 14px 38px rgba(58, 42, 33, 0.18); padding: 12px; }
 .category-chip { background: #EFE5DB; border: 1px solid #D9C9BA; color: #5D3A28; }
+
+/* --- Impeccable polish: contrast, legibility, focus and rhythm --------- */
+
+:root {
+    --muted-fg: #756354;
+    --hint-fg: #6F5D4F;
+    --card-label-fg: #756354;
+    --link: #9C4729;
+    --link-button: #9C4729;
+}
+
+body { caret-color: #A95332; }
+::selection { background: #E8CFC2; color: #3A2A21; }
+a { text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid #A95332; outline-offset: 2px; }
+input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 1px; }
+h1, h2, h3 { text-wrap: balance; }
+p, li, dd { text-wrap: pretty; }
+.card .value, td.num, .num, .installment-month-head b, .overview-bar-row b,
+.summary-card-row .card .value { font-variant-numeric: tabular-nums; }
+
+.brand-subtitle { color: var(--muted-fg); font-size: 11px; letter-spacing: 0.08em; }
+.hint { font-size: 12px; line-height: 1.45; }
+.resource-description { color: var(--muted-fg); font-size: 12px; }
+.theme-description { font-size: 12px; }
+.badge, .flag { font-size: 11px; line-height: 1.35; }
+.meter-label { font-size: 11px; }
+.ending-plan-date, .ending-chips-label, .ending-chip, .category-chip { font-size: 11px; }
+.ending-plan-meta { font-size: 12px; }
+.rule-pattern { font-size: 12px; }
+.card.big .label { color: #FFF9F4; }
+
+/* Align the main bars and legends to the page rhythm measured by Impeccable. */
+.menubar { margin: 0 4px 12px; }
+legend { margin-left: -4px; }
+.overview-bar-row {
+    grid-template-columns: minmax(82px, 150px) minmax(50px, 1fr) minmax(120px, 240px);
+}
+.overview-bar-row > b { text-align: right; white-space: nowrap; }
+
+* { scrollbar-width: thin; scrollbar-color: #CDBEB0 #F4EFE9; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+/* --- Impeccable follow-up: prose measure and overview state labels ----- */
+.content > p, .content > .hint, .overview-section > p, .overview-section > .hint,
+fieldset > p, fieldset > .hint { max-width: 62ch; }
+.content li { max-width: 62ch; }
+.state { font-size: 11px; }
+
+
+@media (max-width: 760px) {
+    .summary-card-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .summary-card-row .card .value { font-size: 18px; white-space: normal; overflow-wrap: anywhere; }
+    .summary-card-row .card.big .value { font-size: 20px; }
+    .summary-card-row .card .label { min-width: 0; overflow-wrap: anywhere; }
+    .summary-card-row .card .label .nowrap { white-space: normal; }
+    .overview-bar-row { grid-template-columns: minmax(72px, 110px) minmax(35px, 1fr); }
+    .overview-bar-row > b { grid-column: 1 / -1; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+}

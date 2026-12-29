@@ -1,7 +1,7 @@
 {% if bill_reminders %}
 <fieldset class="bill-reminders">
     <legend>Faturas para pagar</legend>
-    <table class="grid">
+    <div class="table-scroll"><table class="grid">
         <thead>
             <tr><th>Cartão</th><th>Vencimento</th><th class="num">Valor</th><th></th></tr>
         </thead>
@@ -26,7 +26,7 @@
             </tr>
         {% endfor %}
         </tbody>
-    </table>
+    </table></div>
     <p class="hint">O valor é a soma das compras do ciclo com as parcelas daquele mês.
     Faturas marcadas como pagas saem desta lista.</p>
 </fieldset>

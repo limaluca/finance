@@ -78,7 +78,7 @@
 </div>
 
 <h2>Para onde vai o dinheiro</h2>
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead>
         <tr><th>Grupo</th><th class="num">Valor</th><th>Participação</th><th></th></tr>
     </thead>
@@ -119,7 +119,7 @@
             <th colspan="2"></th>
         </tr>
     </tfoot>
-</table>
+</table></div>
 
 <p class="hint">
     Parcelas, assinaturas e despesas fixas somam
@@ -140,7 +140,7 @@
 {% if top_categories %}
 <div>
     <h2>Principais categorias <span class="muted">faturas abertas</span></h2>
-    <table class="grid">
+    <div class="table-scroll"><table class="grid">
         <thead><tr><th>Categoria</th><th class="num">Valor</th></tr></thead>
         <tbody>
         {% for row in top_categories %}
@@ -150,14 +150,14 @@
             </tr>
         {% endfor %}
         </tbody>
-    </table>
+    </table></div>
 </div>
 {% endif %}
 
 {% if top_merchants %}
 <div>
     <h2>Principais estabelecimentos <span class="muted">faturas abertas</span></h2>
-    <table class="grid">
+    <div class="table-scroll"><table class="grid">
         <thead><tr><th>Estabelecimento</th><th class="num">Vezes</th><th class="num">Valor</th></tr></thead>
         <tbody>
         {% for row in top_merchants %}
@@ -168,7 +168,7 @@
             </tr>
         {% endfor %}
         </tbody>
-    </table>
+    </table></div>
 </div>
 {% endif %}
 </div>

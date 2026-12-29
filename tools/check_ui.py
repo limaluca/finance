@@ -156,6 +156,9 @@ def run() -> int:
                   and main.month_title(next_month) + " &raquo;" in monthbar)
             check("Summary cards keep currency values together",
                   'class="nowrap"' in summary)
+            check("wide tables have a responsive horizontal-scroll wrapper",
+                  'class="table-scroll"' in summary
+                  and 'class="table-scroll"' in dash_body)
             check("Summary removes the bottom status bar and footer clutter",
                   'class="statusbar"' not in summary
                   and 'class="footer"' not in summary

@@ -74,7 +74,7 @@
         {% if flow.expenses %}
         <details class="flow-details">
             <summary>Ver valores do fluxo</summary>
-            <table class="grid">
+            <div class="table-scroll"><table class="grid">
                 <thead><tr><th>Origem</th><th>Destino</th><th class="num">Valor</th><th class="num">Participação</th></tr></thead>
                 <tbody>
                     <tr><td>{{ flow.source.label }}</td><td>Despesas</td>
@@ -88,7 +88,7 @@
                         <td class="num">{{ branch.amount_text }}</td><td class="num">{{ branch.percent_text }}</td></tr>
                     {% endfor %}
                 </tbody>
-            </table>
+            </table></div>
         </details>
         {% endif %}
     </div>

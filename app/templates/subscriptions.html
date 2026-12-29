@@ -22,7 +22,7 @@
 </div>
 
 <h2>Por banco</h2>
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead>
         <tr><th>Banco</th><th class="num">Quantidade</th><th class="num">Por mês</th><th>Participação</th></tr>
     </thead>
@@ -44,7 +44,7 @@
             <th></th>
         </tr>
     </tfoot>
-</table>
+</table></div>
 
 <h2>Todas as assinaturas
     {% if selected_bank %}<span class="muted">- só {{ selected_bank }}</span>{% endif %}
@@ -68,7 +68,7 @@
 </fieldset>
 
 {% if subscriptions %}
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead>
         <tr>
             <th>Assinatura</th><th class="num">Por mês</th>
@@ -98,7 +98,7 @@
             <th colspan="2"></th>
         </tr>
     </tfoot>
-</table>
+</table></div>
 {% else %}
 <p class="muted">Nenhuma assinatura registrada ainda. Adicione a primeira abaixo.</p>
 {% endif %}
@@ -106,7 +106,7 @@
 {% if unlinked_charges %}
 <h2>Cobranças marcadas como assinatura para revisar</h2>
 <p class="muted">Estas cobranças ficam fora dos gastos regulares, mas não estão ligadas a uma assinatura até você escolher uma.</p>
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead><tr><th>Data</th><th>Cobrança</th><th>Banco</th><th class="num">Valor</th><th>Vincular a</th></tr></thead>
     <tbody>
     {% for charge in unlinked_charges %}
@@ -126,7 +126,7 @@
     </tr>
     {% endfor %}
     </tbody>
-</table>
+</table></div>
 {% endif %}
 
 <details {% if not subscriptions %}open{% endif %}>

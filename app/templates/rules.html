@@ -8,7 +8,7 @@
 e é aplicado automaticamente nas próximas importações. Exclua uma regra para esquecê-la.</p>
 
 {% if rules %}
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead>
         <tr><th>Estabelecimento contém</th><th>Categoria</th><th class="num">Vezes usada</th><th>Atualizada</th><th></th></tr>
     </thead>
@@ -28,7 +28,7 @@ e é aplicado automaticamente nas próximas importações. Exclua uma regra para
         </tr>
     {% endfor %}
     </tbody>
-</table>
+</table></div>
 {% else %}
 <p class="muted">Nenhuma regra aprendida ainda. A lista de palavras-chave padrão está fazendo
 todo o trabalho &mdash; ela já conhece centenas de estabelecimentos comuns.</p>

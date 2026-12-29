@@ -10,7 +10,7 @@
 {% if candidates %}
 <form method="post" action="/recurring-categories/apply" id="category-batch">
     <input type="hidden" name="month" value="{{ month }}">
-    <table class="grid">
+    <div class="table-scroll"><table class="grid">
         <thead><tr><th>Estabelecimento</th><th>Compras</th><th class="num">Valor somado</th><th>Categoria</th></tr></thead>
         <tbody>
         {% for item in candidates %}
@@ -36,7 +36,7 @@
         </tr>
         {% endfor %}
         </tbody>
-    </table>
+    </table></div>
     <p><button type="submit" id="apply-categories">Aplicar categorias selecionadas</button></p>
 </form>
 {% else %}

@@ -61,7 +61,7 @@
 <fieldset>
     <legend>Bancos usados no app</legend>
     <p class="hint">As contagens mostram quantos gastos, planos de parcelas e assinaturas estão ligados a cada banco. Arquivar tira o banco das escolhas ativas, mantendo todo o histórico e o nome original.</p>
-    <table class="grid bank-list-table">
+    <div class="table-scroll"><table class="grid bank-list-table">
         <thead><tr><th>Banco</th><th class="num">Fecha</th><th class="num">Vence</th><th class="num">Gastos</th><th class="num">Parcelas</th><th class="num">Assinaturas</th><th></th></tr></thead>
         <tbody>
         {% for bank in banks %}
@@ -108,7 +108,7 @@
         </tr>
         {% else %}<tr><td colspan="7" class="muted">Nenhum banco em uso.</td></tr>{% endfor %}
         </tbody>
-    </table>
+    </table></div>
 </fieldset>
 
 <fieldset>

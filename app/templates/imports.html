@@ -9,7 +9,7 @@
 <h2>Aguardando aprovação ({{ pending|length }})</h2>
 <p>Estas capturas foram lidas mas nada foi salvo. Revise as linhas e
 aprove as que quiser.</p>
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead>
         <tr><th>Quando</th><th>Arquivos</th><th class="num">Linhas</th>
             <th></th></tr>
@@ -32,7 +32,7 @@ aprove as que quiser.</p>
         </tr>
     {% endfor %}
     </tbody>
-</table>
+</table></div>
 {% endif %}
 
 <h2>Todas as importações</h2>
@@ -42,7 +42,7 @@ Excluir uma importação também exclui os lançamentos que vieram dela.</p>
 <b>pendentes</b> até você aprovar.</p>
 
 {% if imports %}
-<table class="grid">
+<div class="table-scroll"><table class="grid">
     <thead>
         <tr>
             <th>#</th><th>Quando</th><th>Arquivo</th><th>Motor</th>
@@ -69,7 +69,7 @@ Excluir uma importação também exclui os lançamentos que vieram dela.</p>
         </tr>
     {% endfor %}
     </tbody>
-</table>
+</table></div>
 {% else %}
 <p class="muted">Nenhuma importação ainda. <a href="/upload">Leia sua primeira captura.</a></p>
 {% endif %}

@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import cardstyles, chart, config, snapshot, telegram  # noqa: E402
+from app import cardstyles, chart, cloud, config, snapshot, telegram  # noqa: E402
 
 
 def main() -> int:
@@ -64,9 +64,15 @@ def main() -> int:
         result = telegram.publish(month=args.month, force=args.force,
                                   image=image, style=style)
     except telegram.TelegramError as exc:
+        mobile = cloud.sync_mobile_best_effort()
+        if mobile.get("uploaded"):
+            print(f"Mobile snapshot updated ({mobile['bytes']} bytes).")
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
+    mobile = cloud.sync_mobile_best_effort()
+    if mobile.get("uploaded"):
+        print(f"Mobile snapshot updated ({mobile['bytes']} bytes).")
     if result.get("sent"):
         if result.get("mode") == "image":
             print(f"Sent the card ({result['chars']} caption characters).")

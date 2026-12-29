@@ -20,7 +20,8 @@ Deliberately styled like software from 2001.
 ## Set up on a new machine
 
 Works on **macOS** and **Linux**. On Windows, use WSL. The app stores everything in
-a local SQLite file; nothing is sent anywhere.
+a local SQLite file; nothing is sent anywhere unless you explicitly configure
+Telegram publishing or the optional read-only mobile sync.
 
 ### 1. Install the system tools
 
@@ -115,7 +116,8 @@ terminal with `bin/finance`.
 | `finance export FILE.csv` | Write every transaction to a CSV |
 | `finance check` | Test the parsers, merchant-name rules and duplicate matching |
 | `finance reparse` | Re-read stored imports after changing a parser |
-| `finance publish` | Send the text summary to Telegram (`--dry-run`, `--image` for the card) |
+| `finance publish` | Send the text summary to Telegram (`--dry-run`, `--image` for the card) and refresh the mobile snapshot |
+| `finance mobile publish` / `preview` / `status` | Sync or preview the read-only phone app |
 | `finance schedule start [HH:MM]` / `stop` / `run` / `status` | Send the summary automatically once a day |
 | `finance telegram-id` | Check the bot setup and print your chat id |
 | `finance webhook status` / `set` / `delete` | Point Telegram at the always-on Worker |
@@ -134,6 +136,24 @@ left running overnight. `finance` starts it again next time. Set
 
 `./run.sh` still exists if you want a foreground server with auto-reload for
 development. Set `FINANCE_PORT` (or `PORT` for `run.sh`) to use a different port.
+
+## Read-only mobile app
+
+The optional phone app is a PWA served by the same Cloudflare Worker described
+in [cloudflare/README.md](cloudflare/README.md). The Mac renders a self-contained
+snapshot and uploads it; no database or screenshots are exposed online.
+
+```sh
+finance mobile publish     # upload a fresh snapshot now
+finance mobile preview     # write data/mobile-preview.html locally
+```
+
+Open the Worker URL on your phone, sign in with `MOBILE_PASSWORD`, and add it to
+your home screen. It shows Resumo, Gastos, Parcelas, Assinaturas and Despesas
+fixas in the active theme, with search/category filters and offline caching.
+It is read-only and omits income and savings. Imports and `finance publish`
+refresh the mobile copy automatically; use `finance mobile publish` after other
+edits.
 
 ## How to import screenshots
 

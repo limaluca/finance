@@ -1,11 +1,15 @@
-# Always-on Telegram answers (Cloudflare Worker)
+# Mobile app and always-on Telegram answers (Cloudflare Worker)
 
-The Worker answers `/resumo`, `/grafico`, `/parcelas` and `/fatura` from the last
-snapshot your Mac uploaded, so the laptop can be asleep.
+The Worker serves the read-only mobile PWA at `/` and answers Telegram
+`/resumo`, `/grafico`, `/parcelas` and `/fatura` from the last snapshot your Mac
+uploaded, so the laptop can be asleep.
 
-It stores **numbers only**: totals, bank bills, the six-month list, and
-Telegram's `file_id` for the card. No database, no screenshots, no merchant list.
-Only your chat id gets answers.
+The Telegram snapshot stores **numbers only**: totals, bank bills, the six-month
+list, and Telegram's `file_id` for the card. The separate mobile snapshot is a
+self-contained read-only HTML page (summary, recent spending, installments,
+subscriptions, fixed bills and active Férias) protected by a password and a
+signed HttpOnly session cookie. The Mac's SQLite database and screenshots never
+leave the machine, and the mobile page never exposes income or savings.
 
 ## Option A — Cloudflare dashboard (no Node needed)
 
@@ -22,6 +26,8 @@ Only your chat id gets answers.
    | Name | Value |
    |---|---|
    | `PUBLISH_TOKEN` | a long random string, e.g. `openssl rand -hex 32` |
+   | `MOBILE_PASSWORD` | strong password/passphrase for the phone app |
+   | `SESSION_SECRET` | another long random string for signing sessions |
    | `TELEGRAM_BOT_TOKEN` | the BotFather token |
    | `TELEGRAM_WEBHOOK_SECRET` | another long random string |
    | `TELEGRAM_CHAT_ID` | `272729404` |
@@ -38,6 +44,8 @@ cd cloudflare
 npx wrangler login
 npx wrangler kv namespace create SNAPSHOT      # copy the id into wrangler.toml
 npx wrangler secret put PUBLISH_TOKEN
+npx wrangler secret put MOBILE_PASSWORD
+npx wrangler secret put SESSION_SECRET
 npx wrangler secret put TELEGRAM_BOT_TOKEN
 npx wrangler secret put TELEGRAM_WEBHOOK_SECRET
 npx wrangler secret put TELEGRAM_CHAT_ID
@@ -59,17 +67,37 @@ Then register the webhook and publish once:
 ```sh
 finance restart
 finance webhook set        # points Telegram at the Worker
-finance publish --force    # sends the card and uploads the snapshot
+finance publish --force    # sends the card and uploads both snapshots
 ```
 
 Check it:
 
 ```sh
 finance webhook status
+finance mobile status
 ```
 
 Then type `/resumo` in the bot chat. It should answer within a second — with the
 Mac awake or asleep.
+
+## Mobile app on your phone
+
+Open `https://finance-bot.your-name.workers.dev` on the phone, enter
+`MOBILE_PASSWORD`, and add it to the home screen. The phone keeps a cached copy
+for offline viewing; logout clears the cached page and cookie.
+
+Refresh the phone copy from the Mac whenever you want:
+
+```sh
+finance mobile publish     # upload a fresh snapshot now
+finance mobile preview     # write data/mobile-preview.html for local inspection
+finance mobile status      # check WORKER_URL / WORKER_TOKEN configuration
+```
+
+`finance publish` and saved imports also refresh the mobile snapshot. The mobile
+app is intentionally read-only: use the desktop app to edit, import screenshots,
+or mark fixed expenses as paid. The page shows the 300 most recent transactions
+and never includes income or savings values.
 
 ## Commands
 
@@ -84,6 +112,10 @@ Mac awake or asleep.
 ## Safety notes
 
 - `/publish` requires the bearer token; bodies over 64 KB are rejected.
+- `/publish/mobile` requires the same bearer token; bodies over ~900 KB are rejected.
+- `/` and the mobile snapshot require a valid signed session cookie; `/login` is
+  the only public app page. Cookies are `HttpOnly`, `Secure`, `SameSite=Lax` and
+  expire after 30 days. `SESSION_SECRET` signs them.
 - `/tg` requires Telegram's `X-Telegram-Bot-Api-Secret-Token` header.
 - Any chat other than `TELEGRAM_CHAT_ID` gets silence.
 - To stop the always-on answers, run `finance webhook delete`; publishing to the

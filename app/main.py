@@ -21,8 +21,9 @@ from fastapi.templating import Jinja2Templates
 from starlette.datastructures import UploadFile
 
 from . import categorize as categorize_mod
-from . import (budget, commitments, config, csv_io, db, dedupe, i18n, ingest,
-               merchants, ocr, itau_parser, parsing, statement, themes)
+from . import (budget, cloud, commitments, config, csv_io, db, dedupe,
+               i18n, ingest, merchants, ocr, itau_parser, parsing, statement,
+               themes)
 from . import flow as flow_mod
 from .ingest import (UPLOAD_TEMPLATES, UPLOAD_TEMPLATES_SETTING,
                      enabled_upload_templates)
@@ -1119,6 +1120,9 @@ def _publish_after_import() -> None:
     Missing configuration is the normal case for a fresh checkout, so it is a
     silent no-op. Any network problem is logged and the import still succeeds.
     """
+    # The mobile copy is independent of Telegram: keep it fresh even when only
+    # the phone app is configured.
+    cloud.sync_mobile_best_effort()
     if not (config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID):
         return
     if not config.TELEGRAM_PUBLISH_AFTER_IMPORT:

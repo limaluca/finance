@@ -1,0 +1,302 @@
+{% import "_icons.html" as icons %}
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="{{ app_theme }}" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#A95332">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<meta name="robots" content="noindex, nofollow">
+<title>Minhas Finanças</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<script>document.documentElement.classList.replace('no-js', 'js');</script>
+<style>
+{% if inter_font_data %}@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url(data:font/woff2;base64,{{ inter_font_data | safe }}) format("woff2");
+}
+{% endif %}{{ mobile_css | safe }}
+</style>
+</head>
+<body>
+<div class="m-app">
+    <header class="m-top">
+        <div class="m-brand">
+            <span class="m-brand-mark" aria-hidden="true">{{ icons.icon('brand', 21) }}</span>
+            <div class="m-brand-copy">
+                <b>Minhas Finanças</b>
+                <span>{{ freshness }}</span>
+            </div>
+        </div>
+        <form method="post" action="/logout" id="logout-form" class="m-logout-form">
+            <button type="submit" class="m-logout" aria-label="Sair" title="Sair">{{ icons.icon('logout', 18) }}</button>
+        </form>
+    </header>
+
+    <div id="offline-banner" class="m-offline" hidden>Sem conexão &mdash; mostrando a última cópia sincronizada.</div>
+
+    <main class="m-main">
+        <section class="m-panel" id="panel-resumo" data-panel="resumo" aria-label="Resumo">
+            <header class="m-screen-head">
+                <h1>Resumo</h1>
+                <span class="m-period">{{ month_label }} · Fatura {{ statement_month_label }}</span>
+            </header>
+
+            <div class="m-note">
+                <span class="m-note-icon" aria-hidden="true">{{ icons.icon('info', 16) }}</span>
+                <span>Cópia somente leitura · sincronizada em {{ sync_label }}.</span>
+            </div>
+
+            <section class="m-card m-ledger" aria-label="Total do mês">
+                <h2 class="m-card-title">Total do mês</h2>
+                <p class="m-card-sub">Faturas abertas + compromissos de {{ month_label }}</p>
+                <div class="m-ledger-row"><span>Compras no cartão</span><b>{{ money(components.card_expenses_for_total) }}</b></div>
+                <div class="m-ledger-row"><span>Parcelas</span><b>{{ money(components.installments.monthly_cents) }}</b></div>
+                <div class="m-ledger-row"><span>Assinaturas</span><b>{{ money(components.subscriptions.monthly_cents) }}</b></div>
+                <div class="m-ledger-row"><span>Despesas fixas</span><b>{{ money(components.fixed.monthly_cents) }}</b></div>
+                <div class="m-ledger-total"><span>Total do mês</span><b>{{ money(components.monthly_total) }}</b></div>
+            </section>
+
+            {% if reminders %}
+            <section class="m-section" aria-label="Faturas para pagar">
+                <div class="m-section-head"><h2>Faturas para pagar</h2><span>{{ reminders|length }} fatura(s)</span></div>
+                <div class="m-list">
+                    {% for r in reminders %}
+                    <article class="m-row">
+                        <div class="m-row-main">
+                            <b>{{ r.bank }} · fatura {{ r.statement_label }}</b>
+                            <span>Vence {{ r.due_label }}</span>
+                        </div>
+                        <div class="m-row-end">
+                            <b>{{ money(r.total_cents) }}</b>
+                            <span class="m-badge {{ r.tone }}">{{ r.status }}</span>
+                        </div>
+                    </article>
+                    {% endfor %}
+                </div>
+            </section>
+            {% endif %}
+
+            <section class="m-section" aria-label="Faturas por banco">
+                <div class="m-section-head"><h2>Por banco</h2><span>{{ cards|length }} banco(s)</span></div>
+                {% if cards %}
+                <div class="m-bank-grid">
+                    {% for card in cards %}
+                    <article class="m-bank-card">
+                        <div class="m-bank-head"><b>{{ card.bank }}</b><span>{{ card.count }} op.</span></div>
+                        <strong>{{ money(card.total_cents) }}</strong>
+                        {% if card.subscriptions_cents %}
+                        <span class="m-bank-sub">Assinaturas {{ money(card.subscriptions_cents) }}</span>
+                        {% elif card.period %}
+                        <span class="m-bank-sub">{{ card.period }}</span>
+                        {% endif %}
+                    </article>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="m-empty">Sem faturas neste mês.</p>
+                {% endif %}
+            </section>
+
+            {% if verbas %}
+            <section class="m-section" aria-label="Férias">
+                <div class="m-section-head"><h2>Férias</h2><span>{{ verbas|length }} ativa(s)</span></div>
+                {% for v in verbas %}
+                <article class="m-card m-verba">
+                    <div class="m-plan-head">
+                        <b>{{ v.name }}</b>
+                        <b class="m-amount">{{ money(v.remaining_cents) }}</b>
+                    </div>
+                    <div class="m-plan-meta">
+                        <span>{{ v.start_date }} &ndash; {{ v.end_date }}</span>
+                        <span>{{ v.days_left }} dia(s) restante(s)</span>
+                    </div>
+                    <div class="m-progress"><span style="width: {{ v.percent }}%"></span></div>
+                    <div class="m-plan-foot">
+                        <span>Gasto {{ money(v.spent_cents) }} de {{ money(v.amount_cents) }}</span>
+                        <span>{% if v.over %}Acima do limite{% else %}{{ money(v.per_day_cents) }}/dia{% endif %}</span>
+                    </div>
+                </article>
+                {% endfor %}
+            </section>
+            {% endif %}
+
+            <section class="m-section" aria-label="Próximos meses">
+                <div class="m-section-head"><h2>Próximos meses</h2><span>Parcelas</span></div>
+                <div class="m-card m-bars">
+                    {% for row in months %}
+                    <div class="m-bar-row">
+                        <span class="m-bar-label">{{ row.label }}</span>
+                        <span class="m-bar"><span style="width: {{ row.width }}%"></span></span>
+                        <b>{{ money(row.cents) }}</b>
+                    </div>
+                    {% endfor %}
+                </div>
+            </section>
+            <p class="m-footnote">Para editar, use o app no computador.</p>
+        </section>
+
+        <section class="m-panel" id="panel-gastos" data-panel="gastos" aria-label="Gastos" hidden>
+            <header class="m-screen-head">
+                <h1>Gastos</h1>
+                <span class="m-period">{{ transactions|length }}{% if transactions_truncated %} de {{ transaction_count }}{% endif %} lançamento(s)</span>
+            </header>
+            <div class="m-search">
+                <input id="tx-search" type="search" placeholder="Buscar estabelecimento, categoria ou banco"
+                       autocomplete="off" aria-label="Buscar lançamentos">
+            </div>
+            <div class="m-chip-scroll" role="group" aria-label="Filtrar por categoria">
+                <button type="button" class="m-chip active" data-category="" aria-pressed="true">Todas</button>
+                {% for c in categories %}
+                <button type="button" class="m-chip" data-category="{{ c.key }}" aria-pressed="false">{{ c.label }}</button>
+                {% endfor %}
+            </div>
+            <p id="tx-empty" class="m-empty" hidden>Nenhum lançamento encontrado.</p>
+            <div id="tx-list" class="m-tx-list">
+                {% for tx in transactions %}
+                <article class="m-tx" data-category="{{ tx.category }}" data-search="{{ tx.search_text }}">
+                    <div class="m-tx-date"><b>{{ tx.day }}</b><span>{{ tx.month_short }}</span></div>
+                    <div class="m-tx-main">
+                        <b>{{ tx.merchant }}</b>
+                        <span>{{ tx.category_label }} · {{ tx.bank }}{% if tx.is_subscription %} · assinatura{% endif %}{% if tx.is_installment %} · parcela{% endif %}{% if tx.verba_name %} · férias: {{ tx.verba_name }}{% endif %}</span>
+                    </div>
+                    <b class="m-tx-amount{% if tx.amount_cents < 0 %} credit{% endif %}">{{ tx.amount_text }}</b>
+                </article>
+                {% else %}
+                <p class="m-empty">Nenhum lançamento salvo ainda.</p>
+                {% endfor %}
+            </div>
+            {% if transactions_truncated %}
+            <p class="m-footnote">Mostrando os {{ transactions|length }} lançamentos mais recentes de {{ transaction_count }}.</p>
+            {% endif %}
+        </section>
+
+        <section class="m-panel" id="panel-parcelas" data-panel="parcelas" aria-label="Parcelas" hidden>
+            <header class="m-screen-head">
+                <h1>Parcelas</h1>
+                <span class="m-period">{{ month_label }}</span>
+            </header>
+            <section class="m-card m-ledger" aria-label="Resumo das parcelas">
+                <div class="m-ledger-row"><span>Na fatura de {{ month_label }}</span><b>{{ money(installments_summary.monthly_cents) }}</b></div>
+                <div class="m-ledger-row"><span>Fatura do próximo mês</span><b>{{ money(installments_summary.next_month_cents) }}</b></div>
+                <div class="m-ledger-total"><span>Falta pagar</span><b>{{ money(installments_summary.pending_cents) }}</b></div>
+            </section>
+            <p class="m-list-caption">
+                {{ installments_summary.due_count }} plano(s) em {{ month_label }} ·
+                {{ installments_summary.pending_installments }} parcela(s) restante(s) ·
+                {{ installments_summary.finished_count }} concluído(s)
+            </p>
+            <section class="m-section" aria-label="Planos de parcelas">
+                <div class="m-section-head"><h2>Planos ativos</h2><span>{{ plans|length }}</span></div>
+                <div class="m-list">
+                    {% for p in plans %}
+                    <article class="m-card m-plan">
+                        <div class="m-plan-head">
+                            <b>{{ p.description }}</b>
+                            <b class="m-amount">{{ p.monthly_text }}</b>
+                        </div>
+                        <div class="m-plan-meta">
+                            <span>{{ p.bank }}</span>
+                            <span>{% if p.upcoming %}Começa em {{ p.first_label }}{% else %}{{ p.number }} de {{ p.total }}{% endif %}</span>
+                        </div>
+                        <div class="m-progress"><span style="width: {{ p.percent_paid }}%"></span></div>
+                        <div class="m-plan-foot">
+                            <span>Falta {{ p.remaining_text }}</span>
+                            <span>Termina em {{ p.last_label }}</span>
+                        </div>
+                    </article>
+                    {% else %}
+                    <p class="m-empty">Nenhum plano ativo neste mês.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </section>
+
+        <section class="m-panel" id="panel-assinaturas" data-panel="assinaturas" aria-label="Assinaturas" hidden>
+            <header class="m-screen-head">
+                <h1>Assinaturas</h1>
+                <span class="m-period">{{ subscriptions_summary.count }} assinatura(s)</span>
+            </header>
+            <section class="m-card m-ledger" aria-label="Resumo das assinaturas">
+                <div class="m-ledger-row"><span>Por mês</span><b>{{ money(subscriptions_summary.monthly_cents) }}</b></div>
+                <div class="m-ledger-total"><span>Por ano</span><b>{{ money(subscriptions_summary.monthly_cents * 12) }}</b></div>
+            </section>
+            <section class="m-section" aria-label="Lista de assinaturas">
+                <div class="m-section-head"><h2>Assinaturas</h2><span>{{ subscriptions_summary.count }}</span></div>
+                <div class="m-list">
+                    {% for s in subscriptions %}
+                    <article class="m-row">
+                        <div class="m-row-main">
+                            <b>{{ s.description }}</b>
+                            <span>{{ s.bank }} · {{ money(s.annual_cents) }}/ano</span>
+                        </div>
+                        <b class="m-row-amount">{{ money(s.monthly_cents) }}</b>
+                    </article>
+                    {% else %}
+                    <p class="m-empty">Nenhuma assinatura cadastrada.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </section>
+
+        <section class="m-panel" id="panel-fixas" data-panel="fixas" aria-label="Despesas fixas" hidden>
+            <header class="m-screen-head">
+                <h1>Despesas fixas</h1>
+                <span class="m-period">{{ month_label }}</span>
+            </header>
+            <section class="m-card m-ledger" aria-label="Resumo das despesas fixas">
+                <div class="m-ledger-row"><span>Todo mês</span><b>{{ money(fixed_summary.monthly_cents) }}</b></div>
+                <div class="m-ledger-row"><span>Pago</span><b>{{ money(fixed_summary.paid_cents) }}</b></div>
+                <div class="m-ledger-total"><span>Pendente</span><b>{{ money(fixed_summary.pending_cents) }}</b></div>
+            </section>
+            <p class="m-list-caption">{{ fixed_summary.paid_count }} de {{ fixed_summary.count }} conta(s) paga(s) em {{ month_label }}</p>
+            <section class="m-section" aria-label="Lista de despesas fixas">
+                <div class="m-section-head"><h2>Contas do mês</h2><span>{{ fixed_summary.count }}</span></div>
+                <div class="m-list">
+                    {% for e in fixed_expenses %}
+                    <article class="m-row">
+                        <div class="m-row-main">
+                            <b>{{ e.description }}</b>
+                            <span>{% if e.due_day %}Vence dia {{ e.due_day }}{% else %}Sem dia de vencimento{% endif %}</span>
+                        </div>
+                        <div class="m-row-end">
+                            <b>{{ money(e.monthly_cents) }}</b>
+                            <span class="m-badge {{ 'ok' if e.paid else 'warn' }}">{{ 'Paga' if e.paid else 'Pendente' }}</span>
+                        </div>
+                    </article>
+                    {% else %}
+                    <p class="m-empty">Nenhuma despesa fixa cadastrada.</p>
+                    {% endfor %}
+                </div>
+            </section>
+        </section>
+    </main>
+
+    <nav class="m-tabbar" aria-label="Navegação principal">
+        <a class="m-tab active" href="#resumo" data-tab="resumo" aria-current="page">
+            {{ icons.icon('summary', 21) }}<span>Resumo</span>
+        </a>
+        <a class="m-tab" href="#gastos" data-tab="gastos">
+            {{ icons.icon('spending', 21) }}<span>Gastos</span>
+        </a>
+        <a class="m-tab" href="#parcelas" data-tab="parcelas">
+            {{ icons.icon('installments', 21) }}<span>Parcelas</span>
+        </a>
+        <a class="m-tab" href="#assinaturas" data-tab="assinaturas">
+            {{ icons.icon('subscriptions', 21) }}<span>Assinaturas</span>
+        </a>
+        <a class="m-tab" href="#fixas" data-tab="fixas">
+            {{ icons.icon('fixed', 21) }}<span>Fixas</span>
+        </a>
+    </nav>
+</div>
+<script>{{ mobile_js | safe }}</script>
+</body>
+</html>

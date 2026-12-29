@@ -14,6 +14,8 @@
 #   finance reparse    re-read stored imports after a parser change
 #   finance publish    send the monthly summary to Telegram
 #   finance previews   render every card style and open the folder
+#   finance mobile publish|preview|status
+#                      sync or preview the read-only phone app
 #   finance schedule start [HH:MM]|stop|run|status
 #                      send the summary automatically once a day
 #   finance telegram-id
@@ -642,6 +644,7 @@ case "${1:-up}" in
     restart)    cmd_stop; cmd_start ;;
     status)     cmd_status ;;
     autocommit) shift; cmd_autocommit "$@" ;;
+    mobile)     shift; ensure_venv; cd "$ROOT" && "$PYTHON" tools/mobile_sync.py "$@" ;;
     schedule)   shift; cmd_schedule "$@" ;;
     bot)        shift; cmd_bot "$@" ;;
     stop)       cmd_stop ;;
@@ -669,6 +672,7 @@ print(f'wrote {len(rows)} transaction(s) to {target}')
                     && "$PYTHON" tools/check_banks.py \
                     && "$PYTHON" tools/check_verbas.py \
                     && "$PYTHON" tools/check_themes.py \
+                    && "$PYTHON" tools/check_mobile.py \
                     && "$PYTHON" tools/check_ui.py ;;
     publish)    shift; ensure_venv; cd "$ROOT" && "$PYTHON" tools/publish.py "$@" ;;
     previews)   shift; ensure_venv

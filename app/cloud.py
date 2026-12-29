@@ -11,9 +11,11 @@ which keeps the app local-first by default.
 import json
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 
 from . import config, net
+
+MOBILE_MAX_BODY = 900000
 
 
 class CloudError(RuntimeError):
@@ -100,3 +102,65 @@ def upload(view: dict, photo_file_id: str | None = None,
     except urllib.error.URLError as exc:
         raise CloudError(f"could not reach the worker: {exc.reason}") from None
     return {"uploaded": True, "bytes": len(body), "response": detail[:200]}
+
+
+def build_mobile_payload(month: str | None = None, theme: str | None = None,
+                         now: datetime | None = None) -> dict:
+    """Build the self-contained read-only mobile page for the Worker."""
+    from . import mobile
+
+    return {
+        "version": 2,
+        "generated_at": (now or datetime.now(timezone.utc))
+        .isoformat(timespec="seconds"),
+        "html": mobile.render_mobile(month=month, theme=theme, now=now),
+    }
+
+
+def upload_mobile(transport=None, timeout: float = 10.0,
+                  month: str | None = None, theme: str | None = None,
+                  now: datetime | None = None) -> dict:
+    """POST the mobile page to `${WORKER_URL}/publish/mobile`."""
+    if not configured():
+        return {"uploaded": False, "reason": "not configured"}
+    payload = build_mobile_payload(month=month, theme=theme, now=now)
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    if len(body) > MOBILE_MAX_BODY:
+        raise CloudError(
+            f"mobile snapshot is {len(body)} bytes, over the {MOBILE_MAX_BODY} limit")
+    url = f"{config.WORKER_URL}/publish/mobile"
+    headers = {
+        "Authorization": f"Bearer {config.WORKER_TOKEN}",
+        "Content-Type": "application/json",
+        "User-Agent": "finance-local/1",
+    }
+    if transport is not None:
+        transport(url, headers, body)
+        return {"uploaded": True, "bytes": len(body),
+                "html_bytes": len(payload["html"].encode("utf-8"))}
+
+    request = urllib.request.Request(url, data=body, headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout,
+                                    context=net.ssl_context()) as response:
+            detail = response.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", "replace")
+        raise CloudError(f"worker rejected the mobile snapshot (HTTP {exc.code}): "
+                         f"{detail[:200]}") from None
+    except urllib.error.URLError as exc:
+        raise CloudError(f"could not reach the worker: {exc.reason}") from None
+    return {"uploaded": True, "bytes": len(body),
+            "html_bytes": len(payload["html"].encode("utf-8")),
+            "response": detail[:200]}
+
+
+def sync_mobile_best_effort() -> dict:
+    """Refresh the mobile copy after a local change without failing the action."""
+    if not configured():
+        return {"uploaded": False, "reason": "not configured"}
+    try:
+        return upload_mobile()
+    except Exception as exc:  # noqa: BLE001 - local data is already saved
+        print(f"mobile snapshot upload skipped ({exc})")
+        return {"uploaded": False, "reason": str(exc)}

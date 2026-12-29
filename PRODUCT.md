@@ -83,15 +83,21 @@ the modern Calm and retro Pixel themes.
   a month includes the recurring monthly salary, one-off **Outras rendas**
   entries (e.g. PLR, 13º, bonus) dated to that month, and Férias advances whose
   start date falls in that month.
+- **Optional read-only mobile PWA:** the Mac publishes a self-contained snapshot
+  to the existing Cloudflare Worker; the phone opens it at the Worker URL behind
+  `MOBILE_PASSWORD` and a signed session cookie. It covers Resumo, Gastos,
+  Parcelas, Assinaturas and Despesas fixas with the active theme, search,
+  category filters and offline cache. It has no write actions and never carries
+  income or savings; the SQLite database and screenshots stay local.
 - Money is stored as integer cents; dates are ISO strings. Display is pt-BR;
   stored category/status values stay English and translate at display time;
   CSV headers/format remain English for round-tripping.
 - Themes: **Calm** (default), **Pixel**, **Windows 98**. Theme choice is stored
   in `settings`; the Windows 98 look is intentionally preserved.
 - No user accounts, cloud database, dark mode or external analytics. Optional
-  Telegram summary, bot and Cloudflare worker integrations only activate with
-  the user's local configuration. Financial information is informational, not
-  professional advice.
+  Telegram summary, bot and Cloudflare Worker integrations (including the
+  read-only mobile PWA) only activate with the user's local configuration.
+  Financial information is informational, not professional advice.
 
 ## Terminology
 

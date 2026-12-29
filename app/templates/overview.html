@@ -61,11 +61,28 @@
     <h2>2. Renda e margem</h2>
     {% if income_cents is not none %}
     <div class="cards overview-cards">
-        <div class="card"><span class="label">Renda mensal (líquida)</span><span class="value">{{ money(income_cents) }}</span></div>
+        <div class="card"><span class="label">Renda no mês</span><span class="value">{{ money(income_cents) }}</span></div>
         <div class="card"><span class="label">Renda menos total do resumo</span>
             {% if has_month_data %}<span class="value {% if margin_cents < 0 %}overview-negative{% endif %}">{{ money(margin_cents) }}</span>
             {% else %}<span class="value">Sem gastos para comparar</span>{% endif %}</div>
     </div>
+    {% if show_income_breakdown %}
+    <details class="income-sources" open>
+        <summary>Composição da renda</summary>
+        <div class="table-scroll"><table class="grid">
+            <thead><tr><th>Origem</th><th class="num">Valor</th></tr></thead>
+            <tbody>
+            {% for source in income_sources %}
+                <tr>
+                    <td>{{ source.label }}{% if source.kind == 'extra' %} <span class="badge">renda extra</span>{% elif source.kind == 'ferias' %} <span class="badge">férias</span>{% endif %}</td>
+                    <td class="num">{{ money(source.amount_cents) }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+            <tfoot><tr><th>Total</th><th class="num">{{ money(income_cents) }}</th></tr></tfoot>
+        </table></div>
+    </details>
+    {% endif %}
     {% if income_cents > 0 and has_month_data %}
     <div class="overview-track" role="img" aria-label="O total do resumo é {{ (monthly_total * 100 / income_cents) | round | int }} por cento da renda mensal">
         <span class="overview-income-bar {% if margin_cents < 0 %}over-income{% endif %}"
@@ -75,7 +92,7 @@
     {% else %}
     <p>Defina sua renda em <a href="/settings">Configurações</a> para ver renda e margem.</p>
     {% endif %}
-    <p class="hint">A renda vale para todos os meses, conforme definido em Configurações.</p>
+    <p class="hint">A renda mensal fixa vale para todos os meses; rendas extras e adiantamentos de Férias entram apenas no mês indicado, conforme Configurações.</p>
 </section>
 
 <section class="overview-section" id="installments">

@@ -8,11 +8,57 @@
 {% include "_bill_reminders.html" %}
 <h1>Gastos no cartão</h1>
 
+<fieldset class="filter-panel">
+    <legend>Período e filtros</legend>
+    <div class="range-presets">
+        <a class="row-action {{ 'active' if range_mode in ('open', 'statement') else '' }}"
+           href="{{ open_preset_url }}">Fatura aberta {{ building_statement }}</a>
+        <a class="row-action {{ 'active' if range_mode == 'all' else '' }}"
+           href="{{ all_preset_url }}">Todo o período</a>
+        <a class="button-secondary" href="/export.csv?period=all">Exportar tudo</a>
+    </div>
+    <form method="get" action="/" class="form-row">
+        <label>De <input type="date" name="start" value="{{ range_start_value }}"></label>
+        <label>Até <input type="date" name="end" value="{{ range_end_value }}"></label>
+        <label>Categoria
+            <select name="category">
+                <option value="">Todas as categorias</option>
+                {% for c in filter_categories %}
+                <option value="{{ c }}" {% if c == selected_category %}selected{% endif %}>{{ c | cat }}</option>
+                {% endfor %}
+            </select>
+        </label>
+        <label>Banco
+            <select name="bank">
+                <option value="">Todos os bancos</option>
+                {% for b in bank_filters %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
+            </select>
+        </label>
+        {% if filter_verbas %}
+        <label>Férias
+            <select name="ferias">
+                <option value="">Todas</option>
+                {% for v in filter_verbas %}<option value="{{ v.id }}" {% if v.id == selected_verba %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
+            </select>
+        </label>
+        {% endif %}
+        <label>Estabelecimento <input type="text" name="q" value="{{ search }}" size="18"></label>
+        <input type="hidden" name="sort" value="{{ sort }}">
+        <input type="hidden" name="dir" value="{{ direction }}">
+        <button type="submit">Aplicar</button>
+        <a class="button-secondary" href="/">Limpar</a>
+        <a class="button-secondary" href="/export.csv{% if export_query %}?{{ export_query }}{% endif %}">Exportar CSV</a>
+        <span class="hint">({{ total_count }} linha(s))</span>
+    </form>
+</fieldset>
+
 <div class="cards">
     <div class="card big">
         <span class="label">
-            {% if is_building_statement %}Fatura aberta{% else %}Fatura selecionada{% endif %}
-            &mdash; {{ displayed_statement }}
+            {% if range_mode == 'open' %}Fatura aberta &mdash; {{ building_statement }}
+            {% elif range_mode == 'statement' %}Fatura selecionada &mdash; {{ legacy_statement }}
+            {% elif range_mode == 'all' %}Todo o período
+            {% else %}Período selecionado{% endif %}
         </span>
         <span class="value">{{ money(spending) }}</span>
         <span class="label">Compras {{ selected_period }}</span>
@@ -22,15 +68,6 @@
         <span class="label">Lançamentos</span>
         <span class="value">{{ total_count }}</span>
     </div>
-</div>
-
-<div class="monthbar">
-    <a href="/?statement={{ previous_statement }}">&laquo; {{ previous_statement }}</a>
-    <span class="current">{{ displayed_statement }}</span>
-    <a href="/?statement={{ following_statement }}">{{ following_statement }} &raquo;</a>
-    {% if displayed_statement != building_statement %}
-    <a href="/?statement={{ building_statement }}"><b>voltar para a fatura aberta</b></a>
-    {% endif %}
 </div>
 
 <p class="hint">Gerencie bancos e fechamentos de fatura em <a href="/settings"><b>Configurações</b></a>.</p>
@@ -98,53 +135,10 @@
     {% if spend_limit %}
     <form method="post" action="/spending-limit/clear"
           onsubmit="return confirm('Remover o limite de gastos?')">
-        <button type="submit">Remover o limite</button>
+        <button type="submit" class="button-danger">Remover o limite</button>
     </form>
     {% endif %}
 </details>
-
-<fieldset>
-    <legend>Filtro</legend>
-    <form method="get" action="/" class="form-row">
-        <label>Fatura (mês da fatura)
-            <select name="statement">
-                {% for m in statements %}
-                <option value="{{ m }}" {% if m == selected_statement %}selected{% endif %}>{{ m }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        <label>Categoria
-            <select name="category">
-                <option value="">Todas as categorias</option>
-                {% for c in filter_categories %}
-                <option value="{{ c }}" {% if c == selected_category %}selected{% endif %}>{{ c | cat }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        <label>Banco
-            <select name="bank">
-                <option value="">Todos os bancos</option>
-                {% for b in bank_filters %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}{% if b not in active_banks %} (arquivado){% endif %}</option>{% endfor %}
-            </select>
-        </label>
-        {% if verba_options %}
-        <label>Férias
-            <select name="ferias">
-                <option value="">Todas</option>
-                {% for v in verba_options %}<option value="{{ v.id }}" {% if v.id == selected_verba %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
-            </select>
-        </label>
-        {% endif %}
-        <label>Estabelecimento <input type="text" name="q" value="{{ search }}" size="18"></label>
-        <input type="hidden" name="sort" value="{{ sort }}">
-        <input type="hidden" name="dir" value="{{ direction }}">
-        <button type="submit">Aplicar</button>
-        <a class="button-secondary" href="/">Limpar</a>
-        <a class="button-secondary" href="/export.csv{% if export_query %}?{{ export_query }}{% endif %}">
-            <b>Exportar CSV</b></a>
-        <span class="hint">({{ total_count }} linha(s){% if selected_statement or selected_category or search %} conforme filtro{% endif %})</span>
-    </form>
-</fieldset>
 
 {% if totals %}
 <h2>Por categoria</h2>
@@ -156,7 +150,7 @@
     {% set grand = totals | sum(attribute='total') %}
     {% for row in totals %}
         <tr>
-            <td><a href="/?category={{ row.category | urlencode }}{% if selected_statement %}&statement={{ selected_statement }}{% endif %}">{{ row.category | cat }}</a></td>
+            <td><a href="/?category={{ row.category | urlencode }}{% if category_link_query %}&amp;{{ category_link_query }}{% endif %}">{{ row.category | cat }}</a></td>
             <td class="num">{{ row.n }}</td>
             <td class="num">{{ money(row.total) }}</td>
             <td>{{ bars.share(row.total, grand) }}</td>
@@ -176,7 +170,7 @@
         <tbody>
         {% for row in verba_totals.rows %}
             <tr>
-                <td><a href="/?statement={{ selected_statement }}&amp;ferias={{ row.id }}">{{ row.name }}</a></td>
+                <td><a href="/?ferias={{ row.id }}{% if verba_link_query %}&amp;{{ verba_link_query }}{% endif %}">{{ row.name }}</a></td>
                 <td class="num">{{ row.n }}</td>
                 <td class="num">{{ money(row.total_cents) }}</td>
             </tr>
@@ -367,4 +361,3 @@ ou adicione uma linha manualmente abaixo.</p>
 </details>
 {% endblock %}
 
-{% block status %}{{ shown_count }} de {{ total_count }} linha(s) exibidas{% if selected_statement %} na fatura {{ selected_statement }}{% endif %}{% if spend_limit and not spend_limit.expired %} &middot; restam {{ money(spend_limit.per_day_cents) }}/dia{% endif %}{% endblock %}

@@ -32,7 +32,7 @@
 
 <fieldset>
     <legend>Valores da visão geral</legend>
-    <p class="hint">A renda vale para todos os meses. Deixe em branco para limpar. Os valores ficam na moeda do app.</p>
+    <p class="hint">A renda mensal fixa vale para todos os meses. Deixe em branco para limpar. Os valores ficam na moeda do app.</p>
     <form method="post" action="/settings/overview" class="form-row">
         <label>Renda mensal (líquida) · vale para todos os meses
             <input type="text" name="monthly_income" inputmode="decimal"
@@ -45,6 +45,50 @@
         <button type="submit">Salvar valores</button>
     </form>
     {% if overview_savings_updated %}<p class="hint">Poupança editada em: {{ overview_savings_updated[:19].replace('T', ' ') }} UTC</p>{% endif %}
+</fieldset>
+
+<fieldset id="outras-rendas">
+    <legend>Outras rendas</legend>
+    <p class="hint">Entradas pontuais que valem só para o mês indicado, como PLR, 13º ou bônus. Elas entram na renda total e no fluxo do mês na Visão geral. Adiantamentos de Férias entram automaticamente no mês em que começam.</p>
+    {% if income_entries %}
+    <div class="table-scroll"><table class="grid income-entries-table">
+        <thead>
+            <tr><th>Mês</th><th>Descrição</th><th class="num">Valor</th><th></th></tr>
+        </thead>
+        <tbody>
+        {% for entry in income_entries %}
+            <tr>
+                <td>{{ month_title(entry.month) }}</td>
+                <td>{{ entry.description }}</td>
+                <td class="num">{{ money(entry.amount_cents) }}</td>
+                <td class="num rule-actions">
+                    <details class="rule-edit">
+                        <summary class="row-action">editar</summary>
+                        <div class="rule-edit-panel">
+                            <form method="post" action="/settings/incomes/{{ entry.id }}/edit" class="form-row">
+                                <label>Descrição <input type="text" name="description" value="{{ entry.description }}" required></label>
+                                <label>Valor <input type="text" name="amount" value="{{ '%.2f' | format(entry.amount_cents / 100) }}" required></label>
+                                <label>Mês <input type="month" name="month" value="{{ entry.month }}" required></label>
+                                <button type="submit">Salvar</button>
+                            </form>
+                        </div>
+                    </details>
+                    <form method="post" action="/settings/incomes/{{ entry.id }}/delete" style="display:inline"
+                          onsubmit="return confirm('Remover esta renda extra?')">
+                        <button type="submit" class="link row-action danger">excluir</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table></div>
+    {% else %}<p class="muted">Nenhuma renda extra cadastrada.</p>{% endif %}
+    <form method="post" action="/settings/incomes/new" class="form-row add-rule-form">
+        <label>Descrição <input type="text" name="description" placeholder="ex.: PLR, Bônus" required></label>
+        <label>Valor <input type="text" name="amount" placeholder="1.500,00" required></label>
+        <label>Mês <input type="month" name="month" value="{{ current_month }}" required></label>
+        <button type="submit">Adicionar renda</button>
+    </form>
 </fieldset>
 
 <fieldset>

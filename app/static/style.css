@@ -1118,3 +1118,20 @@ table.grid.rule-list-table { margin: 6px 0 10px; overflow: visible; }
     -webkit-overflow-scrolling: touch;
 }
 .table-scroll > table.grid { min-width: 100%; }
+
+/* --- spending range presets and income breakdown ---------------------- */
+
+.range-presets {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+.range-presets .row-action.active {
+    background: var(--table-head-bg);
+    border-color: var(--table-head-bg);
+    color: var(--table-head-fg);
+}
+.income-sources { margin: 8px 0 2px; }
+.income-sources[open] > summary { margin-bottom: 6px; }

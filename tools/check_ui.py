@@ -6,7 +6,7 @@ Temporary database only; never touches the personal one.
 import asyncio
 import sys
 import tempfile
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -61,15 +61,55 @@ def run() -> int:
             config.UPLOAD_DIR = Path(temp) / "uploads"
             config.UPLOAD_DIR.mkdir()
             db.init_db()
+            old_day = (date.today() - timedelta(days=400)).isoformat()
             db.insert_transactions([{
                 "occurred_on": date.today().isoformat(), "occurred_time": None,
                 "merchant": "Mercado teste", "amount_cents": 2500,
                 "currency": "BRL", "category": "Groceries", "bank": "Itaú",
                 "is_subscription": False, "subscription_id": None,
                 "notes": None, "import_id": None, "raw_line": None,
+            }, {
+                "occurred_on": old_day, "occurred_time": None,
+                "merchant": "Hotel antigo", "amount_cents": 5000,
+                "currency": "BRL", "category": "Travel", "bank": "Inter",
+                "is_subscription": False, "subscription_id": None,
+                "notes": None, "import_id": None, "raw_line": None,
             }])
             tx = db.list_transactions()[0]
             tx_id = tx["id"]
+
+            default_body = main.dashboard(_request("/")).body.decode("utf-8")
+            all_body = main.dashboard(_request("/", query="period=all")).body.decode("utf-8")
+            old_body = main.dashboard(_request(
+                "/", query=urlencode({"start": old_day, "end": old_day}))).body.decode("utf-8")
+            check("Gastos replaces the statement picker with a date range and presets",
+                  '<select name="statement"' not in default_body
+                  and 'name="start"' in default_body and 'name="end"' in default_body
+                  and "Fatura aberta" in default_body and "Todo o período" in default_body)
+            check("all-time and custom date ranges filter the expense list",
+                  "Mercado teste" in default_body and "Hotel antigo" not in default_body
+                  and "Mercado teste" in all_body and "Hotel antigo" in all_body
+                  and "Hotel antigo" in old_body and "Mercado teste" not in old_body)
+            default_panel = default_body.split('<fieldset class="filter-panel">', 1)[1].split("</fieldset>", 1)[0]
+            all_panel = all_body.split('<fieldset class="filter-panel">', 1)[1].split("</fieldset>", 1)[0]
+            check("filter choices come only from banks/categories in the current range",
+                  'value="Groceries"' in default_panel and 'value="Travel"' not in default_panel
+                  and 'value="Itaú"' in default_panel and 'value="Inter"' not in default_panel
+                  and 'value="Travel"' in all_panel and 'value="Inter"' in all_panel
+                  and 'value="Pets"' not in all_panel and 'value="BB"' not in all_panel)
+            export_all = main.export_csv(_request("/export.csv", query="period=all"))
+            export_old = main.export_csv(_request(
+                "/export.csv", query=urlencode({"start": old_day, "end": old_day})))
+            export_bank = main.export_csv(_request(
+                "/export.csv", query="period=all&bank=Inter"))
+            check("CSV export follows all-time, custom range and bank filters",
+                  "Hotel antigo" in export_all.body.decode()
+                  and "Mercado teste" in export_all.body.decode()
+                  and "Hotel antigo" in export_old.body.decode()
+                  and "Mercado teste" not in export_old.body.decode()
+                  and "Hotel antigo" in export_bank.body.decode()
+                  and "Mercado teste" not in export_bank.body.decode()
+                  and "spending-all.csv" in export_all.headers.get("content-disposition", ""))
 
             dash = main.dashboard(_request("/", query="statement=2027-01"))
             dash_body = dash.body.decode("utf-8")
@@ -141,6 +181,9 @@ def run() -> int:
                   and 'class="rule-edit"' in rules_body
                   and 'row-action danger">excluir</button>' in rules_body
                   and 'class="form-row add-rule-form"' in rules_body)
+            check("Settings offers one-off extra income entries",
+                  "Outras rendas" in rules_body
+                  and 'action="/settings/incomes/new"' in rules_body)
 
             summary = main.summary_page(_request("/summary")).body.decode("utf-8")
             month = commitments.this_month()
@@ -168,6 +211,48 @@ def run() -> int:
             check("bottom status bar and footer are gone across pages",
                   'class="statusbar"' not in dashboard_body
                   and 'class="footer"' not in dashboard_body)
+
+            db.set_setting(main.OVERVIEW_INCOME_KEY, "500000")
+            created_income = asyncio.run(main.create_income_entry(_request(
+                "/settings/incomes/new", form={
+                    "description": "Bônus", "amount": "1.500,00", "month": month})))
+            entries = db.list_income_entries(month)
+            check("extra income can be added through Settings",
+                  created_income.status_code == 303 and len(entries) == 1
+                  and entries[0]["description"] == "Bônus"
+                  and entries[0]["amount_cents"] == 150000)
+            edited_income = asyncio.run(main.edit_income_entry(_request(
+                f"/settings/incomes/{entries[0]['id']}/edit", form={
+                    "description": "PLR", "amount": "2.000,00", "month": month}),
+                entries[0]["id"]))
+            check("extra income can be edited through Settings",
+                  edited_income.status_code == 303
+                  and db.get_income_entry(entries[0]["id"])["description"] == "PLR"
+                  and db.get_income_entry(entries[0]["id"])["amount_cents"] == 200000)
+            bad_income = asyncio.run(main.create_income_entry(_request(
+                "/settings/incomes/new", form={
+                    "description": "Zero", "amount": "0", "month": month})))
+            check("invalid extra income is refused",
+                  bad_income.status_code == 303 and "error=" in bad_income.headers["location"]
+                  and len(db.list_income_entries(month)) == 1)
+            db.create_verba("Férias do mês", 20000, f"{month}-01", f"{month}-05")
+            overview_body = main.overview_page(_request(
+                "/overview", query=f"month={month}")).body.decode("utf-8")
+            check("Overview totals salary, extra income and Férias in the start month",
+                  "Renda no mês" in overview_body
+                  and "R$ 7.200,00" in overview_body
+                  and "PLR" in overview_body
+                  and "Férias — Férias do mês" in overview_body)
+            next_overview = main.overview_page(_request(
+                "/overview", query=f"month={next_month}")).body.decode("utf-8")
+            check("Extra income and Férias stay out of other months",
+                  "R$ 5.000,00" in next_overview
+                  and "PLR" not in next_overview
+                  and "Férias — Férias do mês" not in next_overview)
+            removed_income = main.delete_income_entry(entries[0]["id"])
+            check("extra income can be removed",
+                  removed_income.status_code == 303
+                  and db.list_income_entries(month) == [])
     finally:
         config.DB_PATH, config.UPLOAD_DIR = old_db, old_uploads
 

@@ -257,50 +257,128 @@ def _rows_to_show(request: Request, total: int) -> int:
     return max(PAGE_SIZE, min(asked, total))
 
 
-def _statement_filter(request: Request) -> str | None:
-    """Which bill month (YYYY-MM) the spending views are filtered to."""
-    return (request.query_params.get("statement")
-            or request.query_params.get("month") or None)
+def _spending_range(params, today: date, main_bank: str) -> dict:
+    """Resolve the Gastos date window from range presets, dates or legacy statement."""
+    building = statement.current_statement(today, bank=main_bank)
+    open_start, open_end = statement.statement_period(building, bank=main_bank)
+    period = (params.get("period") or "").strip().lower()
+    has_dates = "start" in params or "end" in params
+    legacy = (params.get("statement") or params.get("month") or "").strip() or None
+    legacy_statement = None
+    if has_dates:
+        start = parsing.parse_date_input(params.get("start") or "")
+        end = parsing.parse_date_input(params.get("end") or "")
+        if start and end and start > end:
+            start, end = end, start
+        if start is None and end is None:
+            mode = "all"
+        elif start == open_start and end == open_end:
+            mode = "open"
+        else:
+            mode = "custom"
+    elif period == "all":
+        start = end = None
+        mode = "all"
+    elif period == "open":
+        start, end = open_start, open_end
+        mode = "open"
+    elif legacy:
+        try:
+            start, end = statement.statement_period(legacy, bank=main_bank)
+            mode = "statement"
+            legacy_statement = legacy
+        except (TypeError, ValueError):
+            start, end = open_start, open_end
+            mode = "open"
+    else:
+        start, end = open_start, open_end
+        mode = "open"
+
+    range_params: dict[str, str] = {}
+    if mode == "all":
+        range_params["period"] = "all"
+        selected_period = "em todo o período"
+    elif mode == "open":
+        range_params["period"] = "open"
+        selected_period = statement.period_label(building, bank=main_bank)
+    elif mode == "statement":
+        range_params["statement"] = legacy_statement
+        selected_period = statement.period_label(legacy_statement, bank=main_bank)
+    else:
+        if start:
+            range_params["start"] = start
+        if end:
+            range_params["end"] = end
+        selected_period = f"{start or 'início'} – {end or 'hoje'}"
+    return {
+        "mode": mode,
+        "start": start,
+        "end": end,
+        "building": building,
+        "legacy_statement": legacy_statement,
+        "open_start": open_start,
+        "open_end": open_end,
+        "range_params": range_params,
+        "selected_period": selected_period,
+    }
 
 
 @app.get("/", response_class=HTMLResponse)
 def dashboard(request: Request):
-    requested_statement = _statement_filter(request)
-    category = request.query_params.get("category") or None
-    search = request.query_params.get("q") or None
-    bank = request.query_params.get("bank") or None
-    verba_options = db.list_verbas()
-    verba_names = {int(row["id"]): row["name"] for row in verba_options}
-    verba_param = request.query_params.get("ferias") or ""
-    selected_verba = (int(verba_param)
-                      if verba_param.isdigit() and int(verba_param) in verba_names
-                      else None)
-    card_banks = db.card_banks()
-    bank_filters = db.all_banks()
-    if bank not in bank_filters:
-        bank = None
-    sort = request.query_params.get("sort") or db.DEFAULT_SORT
+    params = request.query_params
+    category = params.get("category") or None
+    search = params.get("q") or None
+    bank = params.get("bank") or None
+    sort = params.get("sort") or db.DEFAULT_SORT
     if sort not in db.SORT_COLUMNS:
         sort = db.DEFAULT_SORT
-    direction = "asc" if request.query_params.get("dir") == "asc" else "desc"
+    direction = "asc" if params.get("dir") == "asc" else "desc"
 
     today = date.today()
     month_end = today.replace(
         day=calendar.monthrange(today.year, today.month)[1]).isoformat()
     main_bank = reporting.main_bank()
-    building = statement.current_statement(today, bank=bank or main_bank)
-    calendar_month = today.strftime("%Y-%m")
-    selected_statement = requested_statement or building
+    card_banks = db.card_banks()
+    range_info = _spending_range(params, today, main_bank)
+    range_start = range_info["start"]
+    range_end = range_info["end"]
+    range_mode = range_info["mode"]
+    building = range_info["building"]
 
-    transactions = db.list_transactions(statement=selected_statement, category=category,
-                                        search=search, sort=sort,
-                                        direction=direction, bank=bank,
-                                        verba_id=selected_verba)
+    verba_options = db.list_verbas()
+    verba_names = {int(row["id"]): row["name"] for row in verba_options}
+    verba_param = params.get("ferias") or ""
+    selected_verba = (int(verba_param)
+                      if verba_param.isdigit() and int(verba_param) in verba_names
+                      else None)
+
+    # Filter choices reflect what actually exists in the selected date window.
+    base_transactions = db.list_transactions(start=range_start, end=range_end)
+    bank_filters = sorted({t["bank"] for t in base_transactions if t["bank"]},
+                          key=str.casefold)
+    if bank not in bank_filters:
+        bank = None
+    filter_categories = sorted(
+        {t["category"] for t in base_transactions if t["category"]},
+        key=lambda value: i18n.category_label(value).casefold())
+    if category not in filter_categories:
+        category = None
+    present_verba_ids = {int(t["verba_id"]) for t in base_transactions
+                         if t["verba_id"]}
+    filter_verbas = [row for row in verba_options
+                     if int(row["id"]) in present_verba_ids]
+    if selected_verba not in {int(row["id"]) for row in filter_verbas}:
+        selected_verba = None
+
+    transactions = db.list_transactions(
+        start=range_start, end=range_end, category=category,
+        search=search, sort=sort, direction=direction, bank=bank,
+        verba_id=selected_verba)
     all_filtered_transactions = transactions
-    # On the building bill, the main card's expenses stay in the list and the
-    # other cards are folded into an expandable box at the bottom.
+    # On the open building bill, the main card stays in the list and other
+    # cards are folded into an expandable box at the bottom.
     other_transactions: list = []
-    if (selected_statement == building and bank is None and not category
+    if (range_mode == "open" and bank is None and not category
             and not search and not selected_verba and main_bank in card_banks
             and len(card_banks) > 1):
         other_transactions = [t for t in transactions if t["bank"] != main_bank]
@@ -314,13 +392,30 @@ def dashboard(request: Request):
                   if t["amount_cents"] < 0 and not t["installment_id"])
 
     from urllib.parse import urlencode
-    filters = {"statement": selected_statement, "category": category,
+    filters = {**range_info["range_params"], "category": category,
                "q": search, "bank": bank,
                "ferias": str(selected_verba) if selected_verba else None}
-    export_query = urlencode({k: v for k, v in filters.items() if v})
+    export_query = urlencode({k: v for k, v in filters.items()
+                              if v not in (None, "")})
 
-    # A filtered list has already been narrowed by hand, so it is shown whole.
-    # The unfiltered one is every purchase ever and gets shown a page at a time.
+    common = {"category": category, "q": search, "bank": bank,
+              "ferias": str(selected_verba) if selected_verba else None}
+    def _preset(update: dict) -> str:
+        query = {k: v for k, v in {**common, **update}.items()
+                 if v not in (None, "")}
+        return "/?" + urlencode(query)
+    open_preset_url = _preset({"period": "open"})
+    all_preset_url = _preset({"period": "all"})
+    link_common = {**range_info["range_params"], "q": search, "bank": bank}
+    category_link_query = urlencode({k: v for k, v in {
+        **link_common, "ferias": str(selected_verba) if selected_verba else None
+    }.items() if v not in (None, "")})
+    verba_link_query = urlencode({k: v for k, v in {
+        **link_common, "category": category
+    }.items() if v not in (None, "")})
+
+    # The list is treated as filtered whenever a range or filter is active;
+    # open statement lists show all rows like before.
     filtered = any(filters.values())
     shown = len(transactions) if filtered else _rows_to_show(request, len(transactions))
     visible = transactions[:shown]
@@ -330,7 +425,6 @@ def dashboard(request: Request):
         query["shown"] = depth
         return "/?" + urlencode(query)
 
-    displayed_statement = selected_statement or building
     from collections import defaultdict
     grouped_totals = defaultdict(lambda: {"n": 0, "total": 0})
     for tx in transactions:
@@ -343,7 +437,8 @@ def dashboard(request: Request):
     category_totals.sort(key=lambda row: row["total"], reverse=True)
     verba_totals = reporting.verba_statement_totals(
         all_filtered_transactions, verba_names)
-    recurring_other_count = _recurring_other_vendors(building)
+    recurring_other_count = (_recurring_other_vendors(building)
+                             if range_mode == "open" else 0)
 
     return _render(
         request, "dashboard.html",
@@ -360,27 +455,25 @@ def dashboard(request: Request):
         all_url=_at_depth(len(transactions)),
         totals=category_totals,
         verba_totals=verba_totals,
-        statements=sorted(set(statement.available_statements())
-                          | {calendar_month, building}
-                          | {statement.current_statement(today, bank=card)
-                             for card in card_banks},
-                          reverse=True),
-        # The filter only offers categories that actually appear in the list,
-        # while the add and edit pickers keep the full set.
-        filter_categories=db.known_categories(),
+        filter_categories=filter_categories,
         all_categories=_all_categories(),
-        selected_statement=selected_statement,
         selected_category=category,
         search=search or "",
         selected_bank=bank,
         selected_verba=selected_verba,
-        verba_options=verba_options,
+        filter_verbas=filter_verbas,
         verba_names=verba_names,
-        recurring_other_count=(recurring_other_count
-                               if selected_statement == building else 0),
+        category_link_query=category_link_query,
+        verba_link_query=verba_link_query,
+        open_preset_url=open_preset_url,
+        all_preset_url=all_preset_url,
+        range_mode=range_mode,
+        range_start_value=range_start or "",
+        range_end_value=range_end or "",
+        legacy_statement=range_info["legacy_statement"],
+        recurring_other_count=recurring_other_count,
         card_banks=card_banks,
         bank_filters=bank_filters,
-        active_banks=db.active_banks(),
         spending=spending,
         credits=credits,
         spend_limit=budget.current(today),
@@ -393,17 +486,7 @@ def dashboard(request: Request):
         return_to=str(request.url.path) + (f"?{urlencode(dict(request.query_params))}"
                                            if request.query_params else ""),
         building_statement=building,
-        selected_period=(
-            statement.period_label(selected_statement, bank=bank) if bank else
-            f"{main_bank} {statement.period_label(selected_statement, bank=main_bank)}"
-            if selected_statement == building and main_bank in card_banks else
-            f"Inter {statement.period_label(selected_statement, bank='Inter')} · "
-            f"Itaú {statement.period_label(selected_statement, bank='Itaú')}"),
-        displayed_statement=displayed_statement,
-        previous_statement=db.shift_month(displayed_statement, -1),
-        following_statement=db.shift_month(displayed_statement, 1),
-        is_building_statement=displayed_statement == building,
-        current_calendar_month=calendar_month,
+        selected_period=range_info["selected_period"],
         bill_reminders=reporting.bill_reminders(today),
         verba_cards=reporting.verba_cards(today),
     )
@@ -523,6 +606,8 @@ def settings_page(request: Request):
                    upload_templates=enabled_upload_templates(),
                    available_upload_templates=UPLOAD_TEMPLATES,
                    theme_choices=themes.theme_choices(),
+                   income_entries=db.list_income_entries(),
+                   current_month=commitments.this_month(),
                    overview_income_cents=(int(income_setting["value"])
                                           if income_setting else None),
                    overview_savings_cents=(int(savings_setting["value"])
@@ -561,6 +646,56 @@ async def save_overview_settings(request: Request):
         else:
             db.set_setting(key, str(amount))
     return _redirect("/settings", notice="Configurações de renda e poupança da visão geral salvas.")
+
+
+def _income_form(form) -> tuple[dict | None, str | None]:
+    description = (form.get("description") or "").strip()
+    if not description:
+        return None, "Digite uma descrição para a renda."
+    amount = parsing.parse_money_input(form.get("amount") or "")
+    if amount is None or amount <= 0:
+        return None, "Digite um valor maior que zero."
+    month = (form.get("month") or "").strip()
+    try:
+        parsed = date.fromisoformat(month + "-01") if len(month) == 7 else None
+    except ValueError:
+        parsed = None
+    if parsed is None or parsed.strftime("%Y-%m") != month:
+        return None, "Escolha um mês válido para a renda."
+    return {"description": description, "amount_cents": amount,
+            "month": month}, None
+
+
+@app.post("/settings/incomes/new")
+async def create_income_entry(request: Request):
+    form = await request.form()
+    values, error = _income_form(form)
+    if error:
+        return _redirect("/settings#outras-rendas", error=error)
+    db.create_income_entry(**values)
+    return _redirect("/settings#outras-rendas",
+                     notice=f"Renda extra adicionada: {values['description']}.")
+
+
+@app.post("/settings/incomes/{entry_id}/edit")
+async def edit_income_entry(request: Request, entry_id: int):
+    if db.get_income_entry(entry_id) is None:
+        return _redirect("/settings#outras-rendas",
+                         error="Essa renda extra não existe mais.")
+    form = await request.form()
+    values, error = _income_form(form)
+    if error:
+        return _redirect("/settings#outras-rendas", error=error)
+    db.update_income_entry(entry_id, **values)
+    return _redirect("/settings#outras-rendas",
+                     notice=f"Renda extra atualizada: {values['description']}.")
+
+
+@app.post("/settings/incomes/{entry_id}/delete")
+def delete_income_entry(entry_id: int):
+    db.delete_income_entry(entry_id)
+    return _redirect("/settings#outras-rendas",
+                     notice="Renda extra removida.")
 
 
 @app.post("/settings/upload-templates")
@@ -974,18 +1109,27 @@ async def save_statement_cutoff(request: Request):
 
 @app.get("/export.csv")
 def export_csv(request: Request):
-    selected_statement = _statement_filter(request)
-    category = request.query_params.get("category") or None
-    search = request.query_params.get("q") or None
-    ferias_raw = request.query_params.get("ferias") or ""
+    params = request.query_params
+    info = _spending_range(params, date.today(), reporting.main_bank())
+    category = params.get("category") or None
+    search = params.get("q") or None
+    bank = params.get("bank") or None
+    ferias_raw = params.get("ferias") or ""
     verba_id = int(ferias_raw) if ferias_raw.isdigit() else None
 
-    transactions = db.list_transactions(statement=selected_statement,
+    transactions = db.list_transactions(start=info["start"], end=info["end"],
                                         category=category, search=search,
-                                        verba_id=verba_id)
+                                        bank=bank, verba_id=verba_id)
     body = csv_io.export_rows(transactions)
 
-    stamp = selected_statement or date.today().isoformat()
+    if info["mode"] == "all":
+        stamp = "all"
+    elif info["mode"] == "open":
+        stamp = info["building"]
+    elif info["mode"] == "statement":
+        stamp = info["legacy_statement"]
+    else:
+        stamp = f"{info['start'] or 'inicio'}_{info['end'] or 'hoje'}"
     filename = f"spending-{stamp}.csv"
     return Response(
         content=body,
@@ -2012,7 +2156,25 @@ def overview_page(request: Request):
     }
     income_record = db.get_setting_record(OVERVIEW_INCOME_KEY)
     savings_record = db.get_setting_record(OVERVIEW_SAVINGS_KEY)
-    income_cents = int(income_record["value"]) if income_record else None
+    base_income = int(income_record["value"]) if income_record else None
+    extra_incomes = db.list_income_entries(month)
+    ferias_incomes = [row for row in db.list_verbas()
+                      if row["start_date"][:7] == month]
+    income_sources = []
+    if base_income is not None and base_income > 0:
+        income_sources.append({"kind": "base",
+                               "label": "Renda mensal (líquida)",
+                               "amount_cents": base_income})
+    for row in extra_incomes:
+        income_sources.append({"kind": "extra",
+                               "label": row["description"],
+                               "amount_cents": int(row["amount_cents"])})
+    for row in ferias_incomes:
+        income_sources.append({"kind": "ferias",
+                               "label": f"Férias — {row['name']}",
+                               "amount_cents": int(row["amount_cents"])})
+    income_cents = (sum(source["amount_cents"] for source in income_sources)
+                    if income_sources else None)
     savings_cents = int(savings_record["value"]) if savings_record else None
     flow_data = flow_mod.build_flow(parts, transactions, income_cents)
     margin_cents = (income_cents - parts["monthly_total"]
@@ -2059,6 +2221,8 @@ def overview_page(request: Request):
         categories=categories,
         spending_history=spending_history,
         income_cents=income_cents,
+        income_sources=income_sources,
+        show_income_breakdown=bool(extra_incomes or ferias_incomes),
         margin_cents=margin_cents,
         flow=flow_data,
         savings_cents=savings_cents,

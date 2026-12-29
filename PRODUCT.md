@@ -48,9 +48,10 @@ the modern Calm and retro Pixel themes.
 - Primary navigation: **Resumo**, **Visão geral**, **Gastos**, **Parcelas**,
   **Assinaturas**, **Despesas fixas**, **Histórico de importações**,
   **Configurações**.
-- Settings controls theme, income and savings for the overview, active upload
-  templates, banks with closing/due days, learned category rules, and
-  secondary resources (Férias, Importar capturas, Importar CSV).
+- Settings controls theme, monthly salary/savings and one-off **Outras rendas**
+  entries for the overview, active upload templates, banks with closing/due
+  days, learned category rules, and secondary resources (Férias, Importar
+  capturas, Importar CSV).
 - The default card is C6; Itaú expenses are folded below C6 rows on the building
   bill. Other active cards include Inter, Mercado Pago and PicPay.
 - Checks run with `bin/finance check` against temporary databases. Personal
@@ -61,7 +62,10 @@ the modern Calm and retro Pixel themes.
 - Screenshot ingestion with OCR and parsers for Wallet, bank lists, C6, Itaú and
   Inter; duplicate detection and pending approval batches; CSV export/import.
 - Spending totals and category breakdowns; bank-specific statement cycles;
-  bill reminders and paid-state tracking.
+  bill reminders and paid-state tracking. **Gastos** filters by a date range
+  with **Fatura aberta** and **Todo o período** presets (legacy statement links
+  still resolve), and bank/category/Férias filter options come only from the
+  data in that window. CSV export follows the active date range and filters.
 - Installment plans anchored by first month and total installments; linked
   current charges are not double-counted. Subscriptions and fixed expenses are
   tracked monthly; fixed payments reset each month.
@@ -70,7 +74,10 @@ the modern Calm and retro Pixel themes.
   income/monthly totals are never altered by Férias.
 - **Visão geral** combines the four-part Summary calculation with a Sankey-style
   money flow (`Renda → Despesas + Sobra do mês` and component/category
-  branches); without configured income it begins at the month total.
+  branches); without configured income it begins at the month total. Income for
+  a month includes the recurring monthly salary, one-off **Outras rendas**
+  entries (e.g. PLR, 13º, bonus) dated to that month, and Férias advances whose
+  start date falls in that month.
 - Money is stored as integer cents; dates are ISO strings. Display is pt-BR;
   stored category/status values stay English and translate at display time;
   CSV headers/format remain English for round-tripping.

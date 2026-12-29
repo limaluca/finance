@@ -153,6 +153,17 @@ CREATE TABLE IF NOT EXISTS bill_payments (
     amount_cents INTEGER NOT NULL,
     PRIMARY KEY (bank, statement)
 );
+
+-- One-off extra income for one month (e.g. PLR, 13th, annual bonus).
+CREATE TABLE IF NOT EXISTS income_entries (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    description  TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    month        TEXT NOT NULL,
+    created_at   TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_income_entries_month ON income_entries(month);
 """
 
 
@@ -454,7 +465,9 @@ def list_transactions(statement: str | None = None, category: str | None = None,
                       search: str | None = None, sort: str | None = None,
                       direction: str = "desc",
                       bank: str | None = None,
-                      verba_id: int | None = None) -> list[sqlite3.Row]:
+                      verba_id: int | None = None,
+                      start: str | None = None,
+                      end: str | None = None) -> list[sqlite3.Row]:
     sql = "SELECT * FROM transactions WHERE 1=1"
     params: list = []
     if statement:
@@ -463,6 +476,12 @@ def list_transactions(statement: str | None = None, category: str | None = None,
         condition, values = stmt.sql_statement_filter(statement, bank)
         sql += " AND " + condition
         params.extend(values)
+    if start:
+        sql += " AND occurred_on >= ?"
+        params.append(start)
+    if end:
+        sql += " AND occurred_on <= ?"
+        params.append(end)
     if category:
         sql += " AND category = ?"
         params.append(category)
@@ -1277,6 +1296,47 @@ def batch_card(batch_id: str) -> str | None:
     return row["card_bank"] if row else None
 
 
+
+
+# --- other income entries ---------------------------------------------------
+
+def list_income_entries(month: str | None = None) -> list[sqlite3.Row]:
+    with connect() as conn:
+        if month:
+            return conn.execute(
+                "SELECT * FROM income_entries WHERE month = ?"
+                " ORDER BY month DESC, id DESC", (month,)).fetchall()
+        return conn.execute(
+            "SELECT * FROM income_entries ORDER BY month DESC, id DESC").fetchall()
+
+
+def get_income_entry(entry_id: int) -> sqlite3.Row | None:
+    with connect() as conn:
+        return conn.execute("SELECT * FROM income_entries WHERE id = ?",
+                            (entry_id,)).fetchone()
+
+
+def create_income_entry(description: str, amount_cents: int, month: str) -> int:
+    with connect() as conn:
+        cur = conn.execute(
+            "INSERT INTO income_entries (description, amount_cents, month, created_at)"
+            " VALUES (?,?,?,?)",
+            (description.strip(), int(amount_cents), month, now_iso()))
+        return int(cur.lastrowid)
+
+
+def update_income_entry(entry_id: int, description: str,
+                        amount_cents: int, month: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE income_entries SET description=?, amount_cents=?, month=?"
+            " WHERE id=?",
+            (description.strip(), int(amount_cents), month, entry_id))
+
+
+def delete_income_entry(entry_id: int) -> None:
+    with connect() as conn:
+        conn.execute("DELETE FROM income_entries WHERE id = ?", (entry_id,))
 
 
 # --- verbas (allowances) ---------------------------------------------------

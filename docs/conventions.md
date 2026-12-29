@@ -165,3 +165,11 @@ released to the user:
 - Do not treat an inferred or missing date as confirmed duplicate evidence.
 - Avoid adding more unrelated responsibilities to `app/main.py`.
 - Do not test import behavior by writing experimental rows into the live finance DB.
+
+## Product and design context
+
+- `PRODUCT.md` records durable product truth, users, constraints and principles.
+- `DESIGN.md` records the visual system and its three themes (Calm default,
+  Pixel, Windows 98); `.impeccable/design.json` is its machine-readable sidecar.
+  Read both before changing UI or product behavior; keep tokens/theme overrides
+  aligned with them.

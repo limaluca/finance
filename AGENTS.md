@@ -16,3 +16,10 @@ For every bug fix, improvement or enhancement:
    verify the live page or endpoint.
 5. Only after all checks pass, report the change as ready and summarize what was
    tested.
+
+## Product and design context
+
+Read `PRODUCT.md` before product/behavior changes and `DESIGN.md` before any UI
+change. `.impeccable/design.json` is the machine-readable design sidecar.
+Preserve all three themes (Calm default, Pixel, Windows 98) and verify UI edits
+with the Impeccable detector/alignment checks plus a browser before release.

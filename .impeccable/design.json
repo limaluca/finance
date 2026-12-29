@@ -1,0 +1,577 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-29T13:34:41.691759Z",
+  "title": "Design System: Minhas Finanças",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Terracota",
+        "canonical": "#A95332",
+        "tonalRamp": [
+          "#3B2116",
+          "#6C3723",
+          "#9D4D2F",
+          "#C76742",
+          "#D08F77",
+          "#DBB6A8",
+          "#EAD9D2",
+          "#F6F0EE"
+        ]
+      },
+      "primary-deep": {
+        "role": "primary",
+        "displayName": "Terracota Deep",
+        "canonical": "#8E4227",
+        "tonalRamp": [
+          "#3E1F14",
+          "#70341F",
+          "#A04A2C",
+          "#C66643",
+          "#CE8F79",
+          "#DAB6AA",
+          "#E9D9D3",
+          "#F6F1EF"
+        ]
+      },
+      "terra": {
+        "role": "primary",
+        "displayName": "Terra",
+        "canonical": "#5D331E",
+        "tonalRamp": [
+          "#3E2214",
+          "#6C3B23",
+          "#975635",
+          "#B87351",
+          "#C49882",
+          "#D4BCB0",
+          "#E6DBD6",
+          "#F5F1F0"
+        ]
+      },
+      "off-white": {
+        "role": "neutral",
+        "displayName": "Off White",
+        "canonical": "#EDE9E4",
+        "tonalRamp": [
+          "#2C2926",
+          "#4E4841",
+          "#72675A",
+          "#968773",
+          "#B2A594",
+          "#CDC3B6",
+          "#E4DFD7",
+          "#F5F3F0"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#FAF7F3",
+        "tonalRamp": [
+          "#2E2A24",
+          "#54493B",
+          "#7C6950",
+          "#A68964",
+          "#C0A786",
+          "#D8C5AB",
+          "#ECE0D0",
+          "#F8F3ED"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "#FBF8F4",
+        "tonalRamp": [
+          "#2E2A23",
+          "#55493A",
+          "#7F6A4D",
+          "#AA8A60",
+          "#C4A882",
+          "#DBC5A8",
+          "#EDE0CE",
+          "#F8F3EC"
+        ]
+      },
+      "input-bg": {
+        "role": "neutral",
+        "displayName": "Input",
+        "canonical": "#FFFDFB",
+        "tonalRamp": [
+          "#34291E",
+          "#63472C",
+          "#9A6632",
+          "#D18538",
+          "#E8A35F",
+          "#F7C28D",
+          "#FEDEBD",
+          "#FFF2E5"
+        ]
+      },
+      "sage": {
+        "role": "secondary",
+        "displayName": "Verde",
+        "canonical": "#93A192",
+        "tonalRamp": [
+          "#272B27",
+          "#444C43",
+          "#606D5F",
+          "#7D8E7C",
+          "#9DAA9C",
+          "#BEC6BE",
+          "#DCE0DC",
+          "#F2F3F2"
+        ]
+      },
+      "coral": {
+        "role": "secondary",
+        "displayName": "Coral",
+        "canonical": "#B0835F",
+        "tonalRamp": [
+          "#33281F",
+          "#5C4533",
+          "#876245",
+          "#AE805B",
+          "#C2A084",
+          "#D4C0B0",
+          "#E6DDD5",
+          "#F5F2EF"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#3A2A21",
+        "tonalRamp": [
+          "#34261E",
+          "#5B4234",
+          "#7F5F4D",
+          "#9E7D6B",
+          "#B39F93",
+          "#CBBFB9",
+          "#E2DDDA",
+          "#F3F2F1"
+        ]
+      },
+      "heading": {
+        "role": "neutral",
+        "displayName": "Heading",
+        "canonical": "#4A2A1B",
+        "tonalRamp": [
+          "#3C2216",
+          "#693B26",
+          "#91573B",
+          "#B17558",
+          "#BF9987",
+          "#D1BCB2",
+          "#E4DBD7",
+          "#F4F2F0"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#756354",
+        "tonalRamp": [
+          "#2F2823",
+          "#53463C",
+          "#776455",
+          "#988371",
+          "#B0A296",
+          "#C9C1BA",
+          "#E1DEDA",
+          "#F3F2F1"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Border",
+        "canonical": "#E1D8CE",
+        "tonalRamp": [
+          "#2D2925",
+          "#51483E",
+          "#766756",
+          "#9B866E",
+          "#B7A48F",
+          "#D1C3B3",
+          "#E6DED6",
+          "#F5F2EF"
+        ]
+      },
+      "positive": {
+        "role": "semantic",
+        "displayName": "Sage Positive",
+        "canonical": "#4F7A5C",
+        "tonalRamp": [
+          "#213026",
+          "#385641",
+          "#507C5D",
+          "#6B9E7B",
+          "#92B49D",
+          "#B8CBBE",
+          "#D9E2DC",
+          "#F1F4F2"
+        ]
+      },
+      "danger": {
+        "role": "semantic",
+        "displayName": "Danger",
+        "canonical": "#A53A25",
+        "tonalRamp": [
+          "#3F1A12",
+          "#74291B",
+          "#A73B25",
+          "#D05239",
+          "#D58271",
+          "#DEAFA5",
+          "#EBD5D1",
+          "#F7EFEE"
+        ]
+      },
+      "pixel-paper": {
+        "role": "theme",
+        "displayName": "Pixel Paper",
+        "canonical": "#F3F0E6",
+        "tonalRamp": [
+          "#2E2B24",
+          "#534E3C",
+          "#7B7151",
+          "#A29567",
+          "#BDB189",
+          "#D6CDAE",
+          "#E9E4D2",
+          "#F7F5EE"
+        ]
+      },
+      "pixel-ink": {
+        "role": "theme",
+        "displayName": "Pixel Ink",
+        "canonical": "#1A1A1A",
+        "tonalRamp": [
+          "#292929",
+          "#474747",
+          "#666666",
+          "#858585",
+          "#A3A3A3",
+          "#C2C2C2",
+          "#DEDEDE",
+          "#F2F2F2"
+        ]
+      },
+      "pixel-lime": {
+        "role": "theme",
+        "displayName": "Pixel Lime",
+        "canonical": "#C8FF5A",
+        "tonalRamp": [
+          "#314111",
+          "#587A15",
+          "#82BA12",
+          "#ABF811",
+          "#C2FF47",
+          "#D6FF85",
+          "#E8FCC0",
+          "#F6FDE8"
+        ]
+      },
+      "win98-teal": {
+        "role": "theme",
+        "displayName": "Windows 98 Teal",
+        "canonical": "#008080",
+        "tonalRamp": [
+          "#005252",
+          "#008F8F",
+          "#05C7C7",
+          "#1FEAEA",
+          "#62E4E4",
+          "#9EE6E6",
+          "#CEEEEE",
+          "#EDF7F7"
+        ]
+      },
+      "win98-navy": {
+        "role": "theme",
+        "displayName": "Windows 98 Navy",
+        "canonical": "#000080",
+        "tonalRamp": [
+          "#000052",
+          "#00008F",
+          "#0505C7",
+          "#1F1FEA",
+          "#6262E4",
+          "#9E9EE6",
+          "#CECEEE",
+          "#EDEDF7"
+        ]
+      },
+      "win98-face": {
+        "role": "theme",
+        "displayName": "Windows 98 Face",
+        "canonical": "#C0C0C0",
+        "tonalRamp": [
+          "#292929",
+          "#474747",
+          "#666666",
+          "#858585",
+          "#A3A3A3",
+          "#C2C2C2",
+          "#DEDEDE",
+          "#F2F2F2"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles and primary headings (Calm h1)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "App brand wordmark \"Minhas Finanças\"."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section and card headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Tables, forms, descriptions and primary reading text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Table headers, card labels, badges and metadata."
+      },
+      "pixel-mono": {
+        "displayName": "Pixel Mono",
+        "purpose": "Pixel theme body and controls."
+      },
+      "win-body": {
+        "displayName": "Windows 98 Body",
+        "purpose": "Classic Windows 98 theme body and controls."
+      }
+    },
+    "shadows": [
+      {
+        "name": "calm-window",
+        "value": "0 18px 45px rgba(93, 51, 30, 0.10)",
+        "purpose": "Main application window in Calm."
+      },
+      {
+        "name": "calm-card",
+        "value": "0 5px 16px rgba(93, 51, 30, 0.06)",
+        "purpose": "Cards, panels and fieldsets in Calm."
+      },
+      {
+        "name": "calm-card-hover",
+        "value": "0 8px 22px rgba(93, 51, 30, 0.09)",
+        "purpose": "Hovered clickable cards in Calm."
+      },
+      {
+        "name": "calm-button",
+        "value": "0 2px 5px rgba(93, 51, 30, 0.16)",
+        "purpose": "Primary buttons in Calm."
+      },
+      {
+        "name": "calm-dialog",
+        "value": "0 14px 38px rgba(58, 42, 33, 0.18)",
+        "purpose": "Dropdown/edit panels in Calm."
+      },
+      {
+        "name": "calm-duplicate-dialog",
+        "value": "0 24px 60px rgba(58, 42, 33, 0.28)",
+        "purpose": "Duplicate-match dialog in Calm."
+      },
+      {
+        "name": "pixel-card",
+        "value": "3px 3px 0 #1A1A1A",
+        "purpose": "Hard offset card shadow in Pixel."
+      },
+      {
+        "name": "pixel-button",
+        "value": "2px 2px 0 #1A1A1A",
+        "purpose": "Hard offset button shadow in Pixel."
+      },
+      {
+        "name": "pixel-window",
+        "value": "6px 6px 0 rgba(26, 26, 26, 0.18)",
+        "purpose": "Main window shadow in Pixel."
+      },
+      {
+        "name": "win98-bevel",
+        "value": "2px outset #dfdfdf",
+        "purpose": "Raised classic controls in Windows 98."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-transition",
+        "value": "0.15s ease",
+        "purpose": "Hover/background/border transitions on nav pills, buttons and resource cards."
+      },
+      {
+        "name": "knob-transition",
+        "value": "0.15s ease",
+        "purpose": "Switch knob slide and details chevron rotation."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Prefers-reduced-motion override for all transitions/animations."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "760px"
+      },
+      {
+        "name": "phone-test",
+        "value": "390px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action in Calm: terracotta pill with off-white text.",
+      "html": "<button class=\"ds-btn-primary\">Salvar alterações</button>",
+      "css": ".ds-btn-primary { background: var(--button-bg, #A95332); color: var(--button-fg, #FFF9F4); border: 1px solid #A95332; border-radius: 999px; padding: 8px 15px; font-family: Inter, Avenir Next, Segoe UI, sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; box-shadow: 0 2px 5px rgba(93,51,30,0.16); } .ds-btn-primary:hover { background: #8E4227; border-color: #8E4227; } .ds-btn-primary:focus-visible { outline: 2px solid #A95332; outline-offset: 2px; } .ds-btn-primary:active { background: #7A3821; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Quiet outlined pill for cancel/reversible actions in Calm.",
+      "html": "<button class=\"ds-btn-secondary\">Cancelar e voltar</button>",
+      "css": ".ds-btn-secondary { background: transparent; color: #7F3D25; border: 1px solid #D5C4B6; border-radius: 999px; padding: 8px 15px; font-family: Inter, Avenir Next, Segoe UI, sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; } .ds-btn-secondary:hover { background: #F4ECE5; border-color: #A95332; color: #5D331E; } .ds-btn-secondary:focus-visible { outline: 2px solid #A95332; outline-offset: 2px; }"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive action, outlined danger treatment in Calm.",
+      "html": "<button class=\"ds-btn-danger\">Excluir</button>",
+      "css": ".ds-btn-danger { background: #FFF8F6; color: #A53A25; border: 1px solid #E3B7A5; border-radius: 999px; padding: 8px 15px; font-family: Inter, Avenir Next, Segoe UI, sans-serif; font-size: 12px; font-weight: 600; cursor: pointer; } .ds-btn-danger:hover { background: #F8E8E0; border-color: #A53A25; color: #7C2D1B; } .ds-btn-danger:focus-visible { outline: 2px solid #A53A25; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Calm rounded form field with terracotta focus ring.",
+      "html": "<label class=\"ds-field\">Estabelecimento <input class=\"ds-input\" value=\"PADARIA CENTRAL\"></label>",
+      "css": ".ds-field { display: inline-flex; align-items: center; gap: 8px; font-family: Inter, Avenir Next, Segoe UI, sans-serif; font-size: 13px; color: #3A2A21; } .ds-input { background: #FFFDFB; color: #3A2A21; border: 1px solid #D8CEC2; border-radius: 12px; padding: 8px 10px; font: inherit; } .ds-input:focus { outline: none; border-color: #A95332; box-shadow: 0 0 0 3px rgba(169,83,50,0.14); }"
+    },
+    {
+      "name": "Toggle Switch",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Binary paid/subscription switch with role=switch and accessible checked state.",
+      "html": "<button class=\"ds-switch\" role=\"switch\" aria-checked=\"true\" aria-label=\"Conta paga\"><span class=\"ds-switch-track\"><span class=\"ds-switch-knob\"></span></span></button>",
+      "css": ".ds-switch { background: transparent; border: 0; padding: 0; cursor: pointer; } .ds-switch-track { width: 34px; height: 20px; background: #93A192; border-radius: 999px; display: inline-flex; align-items: center; padding: 2px; box-sizing: border-box; } .ds-switch-knob { width: 16px; height: 16px; border-radius: 50%; background: #FFFDFB; box-shadow: 0 1px 2px rgba(58,42,33,0.25); transform: translateX(14px); display: block; } .ds-switch[aria-checked=\"false\"] .ds-switch-track { background: #D9CEC2; } .ds-switch[aria-checked=\"false\"] .ds-switch-knob { transform: translateX(0); } .ds-switch:focus-visible { outline: 2px solid #A95332; outline-offset: 2px; border-radius: 999px; }"
+    },
+    {
+      "name": "Active Navigation Pill",
+      "kind": "nav",
+      "refersTo": "nav-pill-active",
+      "description": "Icon + label tab in the main navigation.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-active\" href=\"#\"><span>Gastos</span></a><a class=\"ds-nav-item\" href=\"#\"><span>Parcelas</span></a></nav>",
+      "css": ".ds-nav { display: flex; gap: 4px; background: #F4EFE9; border: 1px solid #E4DCD2; border-radius: 16px; padding: 8px 10px; width: fit-content; font-family: Inter, Avenir Next, Segoe UI, sans-serif; } .ds-nav-item { padding: 6px 11px; border-radius: 999px; color: #665449; font-size: 12px; font-weight: 500; text-decoration: none; } .ds-nav-item:hover { background: #EAE2D9; color: #7F3D25; } .ds-nav-active { background: #A95332; color: #FFF9F4; font-weight: 600; box-shadow: 0 2px 6px rgba(169,83,50,0.20); } .ds-nav-item:focus-visible { outline: 2px solid #A95332; outline-offset: 2px; }"
+    },
+    {
+      "name": "Summary Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Warm paper metric card with uppercase label and bold value.",
+      "html": "<a class=\"ds-card\" href=\"#\"><span class=\"ds-card-label\">Fatura C6 — 2027-01</span><span class=\"ds-card-value\">R$ 1.981,99</span><span class=\"ds-card-meta\">43 operações · compras R$ 1.856,27</span></a>",
+      "css": ".ds-card { display: flex; flex-direction: column; gap: 4px; background: #FBF8F4; color: #4A2A1B; border: 1px solid #E1D8CE; border-radius: 18px; padding: 14px 16px; min-width: 190px; text-decoration: none; box-shadow: 0 5px 16px rgba(93,51,30,0.06); font-family: Inter, Avenir Next, Segoe UI, sans-serif; } .ds-card:hover { border-color: #A95332; box-shadow: 0 8px 22px rgba(93,51,30,0.09); } .ds-card-label { color: #756354; font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; } .ds-card-value { color: #3F261A; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; } .ds-card-meta { color: #756354; font-size: 10px; } .ds-card:focus-visible { outline: 2px solid #A95332; outline-offset: 2px; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Compact pill for subscription/installment/holiday labels.",
+      "html": "<span class=\"ds-badge\">assinatura</span>",
+      "css": ".ds-badge { display: inline-block; background: #EFE5DB; color: #5D3A28; border: 1px solid #D9C9BA; border-radius: 999px; padding: 1px 6px; font-family: Inter, Avenir Next, Segoe UI, sans-serif; font-size: 11px; line-height: 1.35; text-transform: uppercase; }"
+    },
+    {
+      "name": "Row Action",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Compact outlined action used for edit/remove/pay links inside tables.",
+      "html": "<a class=\"ds-row-action\" href=\"#\">editar</a>",
+      "css": ".ds-row-action { display: inline-flex; align-items: center; background: #FBF8F4; color: #7F3D25; border: 1px solid #DDD0C4; border-radius: 999px; padding: 3px 10px; font-family: Inter, Avenir Next, Segoe UI, sans-serif; font-size: 11px; font-weight: 600; text-decoration: none; line-height: 1.35; white-space: nowrap; } .ds-row-action:hover { background: #F4ECE5; border-color: #A95332; color: #5D331E; } .ds-row-action:focus-visible { outline: 2px solid #A95332; outline-offset: 2px; }"
+    },
+    {
+      "name": "Notice",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Tinted feedback banner with leading status icon.",
+      "html": "<div class=\"ds-notice\"><span class=\"ds-notice-icon\">✓</span><span><b>OK:</b> Tema do app: Calm.</span></div>",
+      "css": ".ds-notice { display: flex; align-items: flex-start; gap: 8px; background: #E9F0EA; color: #34503D; border: 1px solid #B8C9BC; border-radius: 14px; padding: 10px 14px; font-family: Inter, Avenir Next, Segoe UI, sans-serif; font-size: 13px; line-height: 1.4; } .ds-notice-icon { flex: 0 0 auto; color: #5F7F6B; font-weight: 700; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Well-Kept Ledger",
+    "overview": "A calm desk ledger with warm paper surfaces, terracotta ink, sage progress marks and clear tabbed sections. It feels like a well-organized personal accounting notebook translated into a modern web app — precise numbers, soft grouping, nothing shouting for attention. Occasional tools stay folded behind clear labels; the main flow stays quiet and scannable.\n\nThe product ships three complete visual worlds over the same structure. **Calm** is the default and realizes the North Star with self-hosted Inter, rounded surfaces and terracotta/sage color roles. **Pixel** reinterprets the same ledger as a retro paper-grid terminal: monospace type, square corners, bracket action buttons and lime selection marks. **Windows 98** preserves the original classic desktop window look with teal background, beveled gray chrome and navy title bars. Themes change tokens, typography and component treatment — never information architecture, copy or behavior.",
+    "keyCharacteristics": [
+      "Warm off-white and paper surfaces with terracotta as the primary action color.",
+      "Calm's soft rounded panels and ambient shadows; Pixel's hard 1–2px borders and offset shadows; Windows 98's beveled classic chrome.",
+      "Self-hosted Inter for Calm, system monospace for Pixel, Tahoma/system sans for Windows 98.",
+      "Dense financial tables with aligned numeric columns, clear section headings and horizontal scroll containment on small screens.",
+      "Status color, icon and text working together: sage for positive/progress, terracotta for active/primary, coral/red for warnings and destructive actions.",
+      "No bottom status bar or global footer; secondary tools live in Configurações → Recursos secundários."
+    ],
+    "rules": [
+      {
+        "name": "The Warm Paper Rule.",
+        "body": "Calm stays on the approved warm off-white/terracotta/sage palette; do not replace it with cold grays, purple gradients, glassmorphism or neon.",
+        "section": "colors"
+      },
+      {
+        "name": "The Three Skins Rule.",
+        "body": "Every color change must work in all three themes through tokens/theme overrides; never fork a page into a theme-specific layout or behavior.",
+        "section": "colors"
+      },
+      {
+        "name": "The Quiet Hierarchy Rule.",
+        "body": "Hierarchy comes from weight, size, spacing and tone rather than all-caps shouting everywhere; uppercase is reserved for labels/table headers/section metadata.",
+        "section": "typography"
+      },
+      {
+        "name": "The Self-Hosted Inter Rule.",
+        "body": "Calm uses the bundled variable Inter files with `font-display: swap`; do not add remote font requests or substitute a different display face without updating this system.",
+        "section": "typography"
+      },
+      {
+        "name": "The Theme-Native Depth Rule.",
+        "body": "Soft shadows stay in Calm; hard offset shadows stay in Pixel; Windows 98 uses bevels. Never mix another theme's depth language into a skin.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use semantic `var(--token)` colors/radii/shadows; keep Calm, Pixel and Windows 98 functional after every UI change.",
+      "**Do** keep text at readable sizes (≥11px labels, 12px hints in Calm) and verify WCAG AA contrast with real computed values.",
+      "**Do** use tabular numerals for money and keep amounts unbroken on desktop cards.",
+      "**Do** wrap wide tables in `.table-scroll` and verify 390px pages have no page-level horizontal overflow.",
+      "**Do** keep actions as clear buttons/pills/switches instead of plain clickable text, especially row actions and binary settings.",
+      "**Do** keep occasional tools (Férias, Importar capturas, Importar CSV) inside Settings → Recursos secundários and preserve clear back buttons on secondary/edit pages.",
+      "**Do** keep user-facing copy pt-BR while stored categories/statuses and CSV headers remain English.",
+      "**Do** preserve local-first behavior, no external font/CDN requests, and verify interactions in a browser before release."
+    ],
+    "donts": [
+      "**Don't** replace the approved Calm palette, Inter face, Pixel paper-grid style or Windows 98 classic skin without an explicit redesign decision.",
+      "**Don't** add unrequested menu items, bottom status bars or footers; keep the window focused on the task.",
+      "**Don't** use generic AI visual tropes (purple gradients, glassmorphism, decorative neon) or emoji as icons.",
+      "**Don't** treat Férias as a category or change monthly totals because of it.",
+      "**Don't** double-count linked installment charges, invent balances/claims, or hardcode currency formatting outside the shared helpers.",
+      "**Don't** hide broken overflow/contrast by disabling detector rules; only document deliberate exceptions (pinned palette/font/brief styles) in `.impeccable/config.json` with a reason."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "fb8be908a6fc4df7cd1dbc2629092e2cfa42071529dffccbd9a6ae78309fef21"
+  }
+}

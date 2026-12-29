@@ -841,3 +841,45 @@ fieldset > p, fieldset > .hint { max-width: 62ch; }
     .overview-bar-row { grid-template-columns: minmax(72px, 110px) minmax(35px, 1fr); }
     .overview-bar-row > b { grid-column: 1 / -1; text-align: right; white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* --- guidance, helper copy and filter panels ------------------------- */
+
+.page-guide { padding: 12px 14px; }
+.page-guide-icon { color: #A95332; }
+.guide-copy { line-height: 1.5; }
+.section-note { gap: 8px; font-size: 12px; line-height: 1.5; margin-bottom: 11px; }
+.section-note-icon { color: #8A7768; }
+.action-row { margin: 12px 0; }
+
+.filter-panel { background: #FBF8F4; border: 1px solid #E1D8CE; border-radius: 18px; padding: 16px 18px; }
+.filter-group { border-bottom-color: #E7DFD5; margin-bottom: 16px; padding-bottom: 16px; }
+.filter-group-title { color: #4A2A1B; font-size: 14px; font-weight: 700; margin: 0 0 11px; }
+.filter-chips { gap: 8px; margin-bottom: 12px; }
+.filter-chip {
+    background: #FFFDFB;
+    border: 1px solid #D9CEC2;
+    border-radius: 999px;
+    color: #5D4A3F;
+    font-family: var(--font-body);
+    font-size: 12px;
+    font-weight: 500;
+    gap: 8px;
+    padding: 6px 13px 6px 9px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+.filter-chip::before { border: 1.5px solid #C9BBAD; color: #FFF9F4; font-size: 10px; height: 17px; width: 17px; }
+.filter-chip:hover { border-color: #A95332; color: #5D331E; }
+.filter-chip.active {
+    background: #FFF8F3;
+    border-color: #A95332;
+    box-shadow: 0 0 0 2px rgba(169, 83, 50, 0.10);
+    color: #5D331E;
+    font-weight: 600;
+}
+.filter-chip.active::before { background: #A95332; border-color: #A95332; color: #FFF9F4; }
+.filter-field { flex-basis: 190px; gap: 6px; max-width: 220px; }
+.filter-field > span, .filter-field-label { color: #4A2A1B; font-size: 12px; font-weight: 600; }
+.filter-field select, .filter-field input[type="text"] { min-height: 38px; }
+.filter-summary { font-size: 12px; }
+@media (max-width: 760px) { .filter-field { max-width: none; } }
+.filter-switch { font-size: 12px; min-height: 32px; }

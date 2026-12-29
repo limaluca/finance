@@ -255,6 +255,32 @@ def run() -> int:
                   blocked["saved"] == 0 and blocked["duplicates"] == 1,
                   str(blocked))
 
+            # A later screenshot joining today's pending batch is checked
+            # against earlier pending screenshots, not only the saved DB.
+            ocr_state["boxes"] = _boxes([
+                "Linha do tempo do cartão",
+                "Hoje, 6 de dezembro",
+                "Apple pay",
+                "Loja Unica",
+                "R$ 12,34",
+            ])
+            day_batch = ingest.ingest_images(
+                [{"filename": "first.jpg", "original_name": "first.jpg",
+                  "payload": b"fake"}], reference=date(2026, 12, 6), card="Itaú")
+            day_id = day_batch["batch_id"]
+            ingest.ingest_images(
+                [{"filename": "second.jpg", "original_name": "second.jpg",
+                  "payload": b"fake"}], reference=date(2026, 12, 6),
+                card="Itaú", batch_id=day_id)
+            day_rows = ingest.batch_rows(day_id)
+            check("duplicates across images added to a day batch are flagged",
+                  len(day_rows) == 2
+                  and day_rows[0].get("duplicate_kind") == ""
+                  and day_rows[1].get("duplicate_kind") == "exact",
+                  str([r.get("duplicate_kind") for r in day_rows]))
+            ingest.discard_batch(day_id)
+            ocr_state["boxes"] = _boxes(TIMELINE)
+
             # A truncated merchant name is "likely", not "exact", but the bot
             # must still refuse to add a second copy.
             db.insert_transactions([{
@@ -404,6 +430,44 @@ def run() -> int:
             check("review and discard are both buttons",
                   '<button type="submit" class="action-button"><b>revisar e aprovar</b></button>' in body
                   and '<button type="submit" class="action-button">descartar</button>' in body)
+
+            db.create_import(
+                filename="layout.jpg", original_name="layout.jpg", engine="fake",
+                raw_text="", batch_id="layoutcheck", boxes_json="[]",
+                card_bank="C6", parsed_json=json.dumps([
+                    {"occurred_on": "2026-12-09", "merchant": "Loja A",
+                     "amount_cents": 1000, "currency": "BRL",
+                     "category": "Other", "bank": "C6", "source_image": "layout.jpg",
+                     "raw_line": "LOJA A R$ 10,00", "date_source": "header",
+                     "duplicate": True, "duplicate_kind": "exact",
+                     "duplicate_note": "Mesma compra, já está neste lote",
+                     "duplicate_transaction_id": None},
+                    {"occurred_on": "2026-12-09", "merchant": "Loja B",
+                     "amount_cents": 2000, "currency": "BRL",
+                     "category": "Other", "bank": "C6", "source_image": "layout.jpg",
+                     "raw_line": "LOJA B R$ 20,00", "date_source": "header",
+                     "duplicate": False, "duplicate_kind": "",
+                     "duplicate_note": "", "duplicate_transaction_id": None},
+                ]))
+            confirm_page = main.confirm(make_request("/confirm/layoutcheck"), "layoutcheck")
+            confirm_body = confirm_page.body.decode("utf-8")
+            check("confirm layout gives merchant input full width above subscription toggle",
+                  'class="merchant-options"' in confirm_body
+                  and 'class="merchant-review"' in confirm_body
+                  and confirm_body.index('class="merchant-review"') < confirm_body.index('class="merchant-options"'))
+            check("confirm page shows duplicate rows locked",
+                  'badge dup">duplicado' in confirm_body
+                  and 'disabled' in confirm_body
+                  and "repetidas neste lote" in confirm_body)
+            check("confirm instructions are grouped into aligned guides and notices",
+                  'class="page-guide"' in confirm_body
+                  and 'class="section-note"' in confirm_body
+                  and 'class="notice-copy"' in confirm_body
+                  and 'class="notice-icon"' in confirm_body)
+            check("merchant raw line is no longer exposed next to the subscription toggle",
+                  'class="merchant-options"' in confirm_body
+                  and 'class="merchant-review"' in confirm_body)
+            ingest.discard_batch("layoutcheck")
 
             # --- C6 installment charge links to a plan -------------------
             def add_installment_batch(batch_id, occurred_on, number, merchant):

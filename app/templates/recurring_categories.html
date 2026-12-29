@@ -1,10 +1,14 @@
 {% extends "base.html" %}
+{% import "_icons.html" as icons %}
 {% block title %}Compras recorrentes em Outros{% endblock %}
 {% block window %}Categorizar compras recorrentes{% endblock %}
 
 {% block content %}
 <h1>Compras recorrentes em “Outros”</h1>
-<p>Estes estabelecimentos têm pelo menos duas compras em Outros na fatura de {{ month_label }}. Escolha uma categoria existente ou digite uma nova para cada um. Selecione vários e aplique juntos; as próximas compras parecidas vão usar as categorias escolhidas.</p>
+<div class="page-guide">
+    <span class="page-guide-icon" aria-hidden="true">{{ icons.icon('info', 18) }}</span>
+    <div class="guide-copy"><p>Estes estabelecimentos têm pelo menos duas compras em Outros na fatura de {{ month_label }}. Escolha uma categoria existente ou digite uma nova para cada um. Selecione vários e aplique juntos; as próximas compras parecidas vão usar as categorias escolhidas.</p></div>
+</div>
 <div id="batch-message" class="notice" hidden role="status"></div>
 
 {% if candidates %}

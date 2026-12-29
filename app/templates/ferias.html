@@ -1,14 +1,18 @@
 {% extends "base.html" %}
 {% import "_bars.html" as bars %}
+{% import "_icons.html" as icons %}
 {% block title %}Férias{% endblock %}
 {% block window %}Férias{% endblock %}
 
 {% block content %}
 <p class="page-back"><a class="button-secondary back-button" href="/settings">&larr; Voltar para Configurações</a></p>
 <h1>Férias</h1>
-<p class="hint">Aqui você controla o valor das férias que o empregador adianta antes dos dias de descanso
-(férias + 1/3), separado do salário. Defina o <b>valor adiantado</b> e o período, e marque os gastos
-que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de férias.</p>
+<div class="page-guide">
+    <span class="page-guide-icon" aria-hidden="true">{{ icons.icon('info', 18) }}</span>
+    <div class="guide-copy">
+        <p>Aqui você controla o valor das férias que o empregador adianta antes dos dias de descanso (férias + 1/3), separado do salário. Defina o <b>valor adiantado</b> e o período, e marque os gastos que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de férias.</p>
+    </div>
+</div>
 
 <fieldset>
     <legend>Nova reserva de férias</legend>
@@ -50,16 +54,19 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
         </div>
         <p>{{ bars.amounts(v.spent_cents, v.amount_cents, money(v.spent_cents), money(v.amount_cents), 'wide') }}</p>
         {% if v.remaining_cents < 0 %}
-        <p class="hint danger-text"><b>Limite excedido em {{ money(-v.remaining_cents) }}.</b></p>
+        <div class="alert">
+            <span class="notice-icon" aria-hidden="true">{{ icons.icon('alert', 18) }}</span>
+            <div class="notice-copy"><b>Limite excedido em {{ money(-v.remaining_cents) }}.</b></div>
+        </div>
         {% endif %}
 
-        <p>
+        <div class="action-row">
             <button type="button" class="action-button"
                     onclick="window.location='/ferias?scan={{ v.id }}#feria-{{ v.id }}'">
                 <b>Escanear gastos do período</b>
             </button>
-            <span class="hint">lista os lançamentos sem férias entre {{ v.start_date }} e {{ v.end_date }} para você revisar</span>
-        </p>
+        </div>
+        <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Lista os lançamentos sem férias entre {{ v.start_date }} e {{ v.end_date }} para você revisar.</span></div>
 
         <details>
             <summary>Editar reserva</summary>
@@ -74,8 +81,8 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
             <form method="post" action="/ferias/{{ v.id }}/delete"
                   onsubmit="return confirm('Excluir a reserva {{ v.name }}? Os lançamentos continuam salvos, só perdem a reserva.')">
                 <button type="submit" class="button-danger">Excluir reserva</button>
-                <span class="hint">Os lançamentos continuam na lista de gastos.</span>
             </form>
+            <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Os lançamentos continuam na lista de gastos.</span></div>
         </details>
 
         <h2 class="subsection-title">Lançamentos nas férias ({{ v.assigned|length }})</h2>
@@ -111,9 +118,7 @@ que saíram desse dinheiro. Um lançamento pertence a no máximo uma reserva de 
         {% if v.show_suggestions %}
         <h2 class="subsection-title">Sugestões no período ({{ v.suggestions|length }})</h2>
         {% if v.suggestions %}
-        <p class="hint">Lançamentos sem férias entre {{ v.start_date }} e {{ v.end_date }}.
-        Cobranças marcadas como <b>assinatura</b> ou <b>parcela</b> aparecem com selo para
-        você não incluir por engano.</p>
+        <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Lançamentos sem férias entre {{ v.start_date }} e {{ v.end_date }}. Cobranças marcadas como <b>assinatura</b> ou <b>parcela</b> aparecem com selo para você não incluir por engano.</span></div>
         <form method="post" action="/ferias/{{ v.id }}/assign" id="feria-form-{{ v.id }}">
             <div class="toolbar">
                 <button type="button" onclick="feriaTick({{ v.id }}, true)">Marcar todos</button>

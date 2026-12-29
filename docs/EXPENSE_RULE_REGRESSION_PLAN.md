@@ -38,6 +38,8 @@ case there whenever a real screenshot exposes a new failure.
 
 - Same canonical merchant, amount, and confirmed date is an exact duplicate,
   including a repeat within one screenshot or across screenshots.
+- A screenshot added later to an existing pending batch is checked against the
+  earlier pending screenshots in that batch, not only the saved transactions.
 - The same merchant and amount on different dates are separate purchases,
   including dates in the same week.
 - An unresolved `fallback` date is not locked as an exact duplicate and is not

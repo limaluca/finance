@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_bars.html" as bars %}
+{% import "_icons.html" as icons %}
 {% block title %}Editar plano{% endblock %}
 {% block window %}Editar plano de parcelas{% endblock %}
 
@@ -35,10 +36,7 @@
             <button type="submit">Salvar alterações</button>
             <a class="button-secondary" href="/installments?month={{ month }}">Cancelar</a>
         </p>
-        <p class="hint">
-            Mudar o mês de início recalcula qual parcela é cobrada em
-            {{ month_title(month) }}, o andamento e o mês final do plano.
-        </p>
+        <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Mudar o mês de início recalcula qual parcela é cobrada em {{ month_title(month) }}, o andamento e o mês final do plano.</span></div>
     </form>
 </fieldset>
 

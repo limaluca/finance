@@ -5,11 +5,16 @@
 
 {% block content %}
 <h1>Configurações</h1>
-<p class="hint">Cada cartão tem seu <b>dia de fechamento</b> (último dia de compras da fatura) e seu <b>dia de vencimento</b> (quando você paga). Gastos, revisão de capturas, parcelas e lembretes de fatura usam esses dias. Renomeie um banco para atualizar os registros ligados.</p>
+<div class="page-guide">
+    <span class="page-guide-icon" aria-hidden="true">{{ icons.icon('info', 18) }}</span>
+    <div class="guide-copy">
+        <p>Cada cartão tem seu <b>dia de fechamento</b> (último dia de compras da fatura) e seu <b>dia de vencimento</b> (quando você paga). Gastos, revisão de capturas, parcelas e lembretes de fatura usam esses dias. Renomeie um banco para atualizar os registros ligados.</p>
+    </div>
+</div>
 
 <fieldset>
     <legend>Tema do app</legend>
-    <p class="hint">A aparência de todas as telas. A escolha fica salva e passa a ser o tema padrão nas próximas visitas.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>A aparência de todas as telas. A escolha fica salva e passa a ser o tema padrão nas próximas visitas.</span></div>
     <form method="post" action="/settings/theme">
         <div class="theme-picker">
             {% for theme in theme_choices %}
@@ -32,7 +37,7 @@
 
 <fieldset>
     <legend>Valores da visão geral</legend>
-    <p class="hint">A renda mensal fixa vale para todos os meses. Deixe em branco para limpar. Os valores ficam na moeda do app.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>A renda mensal fixa vale para todos os meses. Deixe em branco para limpar. Os valores ficam na moeda do app.</span></div>
     <form method="post" action="/settings/overview" class="form-row">
         <label>Renda mensal (líquida) · vale para todos os meses
             <input type="text" name="monthly_income" inputmode="decimal"
@@ -44,12 +49,12 @@
                    placeholder="e.g. 10.000,00"></label>
         <button type="submit">Salvar valores</button>
     </form>
-    {% if overview_savings_updated %}<p class="hint">Poupança editada em: {{ overview_savings_updated[:19].replace('T', ' ') }} UTC</p>{% endif %}
+    {% if overview_savings_updated %}<div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Poupança editada em: {{ overview_savings_updated[:19].replace('T', ' ') }} UTC</span></div>{% endif %}
 </fieldset>
 
 <fieldset id="outras-rendas">
     <legend>Outras rendas</legend>
-    <p class="hint">Entradas pontuais que valem só para o mês indicado, como PLR, 13º ou bônus. Elas entram na renda total e no fluxo do mês na Visão geral. Adiantamentos de Férias entram automaticamente no mês em que começam.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Entradas pontuais que valem só para o mês indicado, como PLR, 13º ou bônus. Elas entram na renda total e no fluxo do mês na Visão geral. Adiantamentos de Férias entram automaticamente no mês em que começam.</span></div>
     {% if income_entries %}
     <div class="table-scroll"><table class="grid income-entries-table">
         <thead>
@@ -93,7 +98,7 @@
 
 <fieldset>
     <legend>Modelos de captura</legend>
-    <p class="hint">Só os leitores ativados são usados ao importar capturas. Inter inclui notificações e a lista de fatura do app. Wallet é o layout da Carteira da Apple. Outros bancos podem ser adicionados aqui quando houver leitor de captura para eles.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Só os leitores ativados são usados ao importar capturas. Inter inclui notificações e a lista de fatura do app. Wallet é o layout da Carteira da Apple. Outros bancos podem ser adicionados aqui quando houver leitor de captura para eles.</span></div>
     <form method="post" action="/settings/upload-templates" class="form-row">
         {% for key, label in available_upload_templates.items() %}
         <label class="check-label switch-field"><input type="checkbox" class="switch-input" name="template_{{ key }}" value="1" {% if key in upload_templates %}checked{% endif %}> <span>{{ label }}</span></label>
@@ -104,7 +109,7 @@
 
 <fieldset>
     <legend>Bancos usados no app</legend>
-    <p class="hint">As contagens mostram quantos gastos, planos de parcelas e assinaturas estão ligados a cada banco. Arquivar tira o banco das escolhas ativas, mantendo todo o histórico e o nome original.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>As contagens mostram quantos gastos, planos de parcelas e assinaturas estão ligados a cada banco. Arquivar tira o banco das escolhas ativas, mantendo todo o histórico e o nome original.</span></div>
     <div class="table-scroll"><table class="grid bank-list-table">
         <thead><tr><th>Banco</th><th class="num">Fecha</th><th class="num">Vence</th><th class="num">Gastos</th><th class="num">Parcelas</th><th class="num">Assinaturas</th><th></th></tr></thead>
         <tbody>
@@ -138,8 +143,8 @@
                         <form method="post" action="/settings/banks/delete" class="form-row" onsubmit="return confirm('Arquivar {{ bank }}? Todos os registros ligados continuam em {{ bank }} e seguem disponíveis no histórico.')">
                             <input type="hidden" name="bank" value="{{ bank }}">
                             <button type="submit">Arquivar banco</button>
-                            <span class="hint">Registros passados continuam ligados a {{ bank }}.</span>
                         </form>
+                        <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Registros passados continuam ligados a {{ bank }}.</span></div>
                         {% else %}
                         <form method="post" action="/settings/banks" class="form-row">
                             <input type="hidden" name="bank" value="{{ bank }}">
@@ -164,14 +169,14 @@
         <label>Dia de vencimento <input type="number" name="due_day" min="1" max="31"></label>
         <button type="submit">Adicionar banco</button>
     </form>
-    <p class="hint">Vencimento depois do fechamento significa que a fatura é paga no mesmo mês em que fecha (Itaú: fecha 6, vence 15). Vencimento no mesmo dia ou antes do fechamento significa o mês seguinte (Inter: fecha 22, vence 1).</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Vencimento depois do fechamento significa que a fatura é paga no mesmo mês em que fecha (Itaú: fecha 6, vence 15). Vencimento no mesmo dia ou antes do fechamento significa o mês seguinte (Inter: fecha 22, vence 1).</span></div>
 </fieldset>
 
 <fieldset id="category-rules">
     <legend>Regras de categoria</legend>
     <details class="category-rules-panel" {% if error %}open{% endif %}>
         <summary>Regras aprendidas <span class="badge">{{ rules|length }}</span></summary>
-        <p class="hint">Quando parte do nome de um estabelecimento aparece aqui, a próxima importação já usa esta categoria.</p>
+        <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Quando parte do nome de um estabelecimento aparece aqui, a próxima importação já usa esta categoria.</span></div>
         {% if rules %}
         <table class="grid rule-list-table">
             <thead>
@@ -214,13 +219,13 @@
                 <select name="category">{% for category in all_categories %}<option value="{{ category }}">{{ category | cat }}</option>{% endfor %}</select></label>
             <button type="submit">Adicionar regra</button>
         </form>
-        <p class="hint"><a href="/docs/category-rules-guide" target="_blank" rel="noopener">Como funcionam as regras de categoria</a></p>
+        <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span><a href="/docs/category-rules-guide" target="_blank" rel="noopener">Como funcionam as regras de categoria</a></span></div>
     </details>
 </fieldset>
 
 <fieldset>
     <legend>Recursos secundários</legend>
-    <p class="hint">Funções usadas de vez em quando ficam aqui, fora do menu principal.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Funções usadas de vez em quando ficam aqui, fora do menu principal.</span></div>
     <div class="resource-grid">
         <a class="resource-card" href="/ferias">
             <span class="resource-icon" aria-hidden="true">{{ icons.icon('ferias', 22) }}</span>

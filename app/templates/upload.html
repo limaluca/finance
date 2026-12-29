@@ -1,24 +1,28 @@
 {% extends "base.html" %}
+{% import "_icons.html" as icons %}
 {% block title %}Importar capturas{% endblock %}
 {% block window %}Importar capturas{% endblock %}
 
 {% block content %}
 <p class="page-back"><a class="button-secondary back-button" href="/settings">&larr; Voltar para Configurações</a></p>
 <h1>Importar capturas de tela</h1>
-<p>Dois caminhos: envie aqui, ou mande as capturas para o bot financeiro no
-Telegram. De qualquer forma, nada é salvo até você aprovar no
-<a href="/imports">Histórico de importações</a>.</p>
+<div class="page-guide">
+    <span class="page-guide-icon" aria-hidden="true">{{ icons.icon('info', 18) }}</span>
+    <div class="guide-copy"><p>Dois caminhos: envie aqui, ou mande as capturas para o bot financeiro no Telegram. De qualquer forma, nada é salvo até você aprovar no <a href="/imports">Histórico de importações</a>.</p></div>
+</div>
 
 <fieldset>
     <legend>Enviar pelo Telegram</legend>
-    <p>Mande uma captura ou um álbum para o bot. Ele lê nesta máquina e deixa o lote
-    <b>pendente</b>; aprove ou descarte depois em
-    <a href="/imports">Histórico de importações</a>.</p>
-    <p class="hint">Para melhor OCR, envie a imagem como <b>arquivo</b>, não como
-    foto &mdash; o Telegram comprime fotos.</p>
+    <div class="section-note">
+        <span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span>
+        <div>
+            <p>Mande uma captura ou um álbum para o bot. Ele lê nesta máquina e deixa o lote <b>pendente</b>; aprove ou descarte depois em <a href="/imports">Histórico de importações</a>.</p>
+            <p>Para melhor OCR, envie a imagem como <b>arquivo</b>, não como foto &mdash; o Telegram comprime fotos.</p>
+        </div>
+    </div>
 </fieldset>
 
-<p>Ou envie deste computador:</p>
+<h2>Ou envie deste computador</h2>
 
 <form method="post" action="/upload" enctype="multipart/form-data" id="upload-form">
 <fieldset>
@@ -49,9 +53,7 @@ Telegram. De qualquer forma, nada é salvo até você aprovar no
         </label>
         <button type="submit" id="read-button">Ler imagens</button>
     </div>
-    <p class="hint">PNG, JPG, WEBP ou HEIC. Cada imagem leva um ou dois segundos para ler.
-    Com o cartão em “detectar pelo template”, o app usa o banco do leitor (Itaú, C6 ou Inter);
-    se o leitor não identificar o banco, ele pede para escolher na aprovação.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>PNG, JPG, WEBP ou HEIC. Cada imagem leva um ou dois segundos para ler. Com o cartão em “detectar pelo template”, o app usa o banco do leitor (Itaú, C6 ou Inter); se o leitor não identificar o banco, ele pede para escolher na aprovação.</span></div>
 </fieldset>
 </form>
 
@@ -65,8 +67,7 @@ Telegram. De qualquer forma, nada é salvo até você aprovar no
             &ldquo;Despesas da fatura&rdquo;. Traz a categoria do banco
             e a data real, sem hora.</li>
     </ul>
-    <p class="hint">Capturas sobrepostas são seguras: repetições são detectadas e travadas
-    para que a mesma compra não seja contada duas vezes.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Capturas sobrepostas são seguras: repetições são detectadas e travadas para que a mesma compra não seja contada duas vezes.</span></div>
 </fieldset>
 
 <fieldset>
@@ -82,12 +83,10 @@ Telegram. De qualquer forma, nada é salvo até você aprovar no
     </ul>
 </fieldset>
 
-<p class="hint">
-    Motores de OCR nesta máquina:
-    {% if engines %}<b>{{ engines | join(', ') }}</b>{% else %}<b>nenhum</b> &mdash; veja o README{% endif %}.
-    Preferência: <b>{{ configured_engine }}</b>.
-    Você também pode <a class="inline-action" href="/import-csv">importar um CSV</a>.
-</p>
+<div class="section-note">
+    <span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span>
+    <span>Motores de OCR nesta máquina: {% if engines %}<b>{{ engines | join(', ') }}</b>{% else %}<b>nenhum</b> &mdash; veja o README{% endif %}. Preferência: <b>{{ configured_engine }}</b>. Você também pode <a class="inline-action" href="/import-csv">importar um CSV</a>.</span>
+</div>
 
 <script>
 var input = document.getElementById('file-input');

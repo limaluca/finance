@@ -1,18 +1,23 @@
 {% extends "base.html" %}
 {% import "_bars.html" as bars %}
+{% import "_icons.html" as icons %}
 {% block title %}Despesas fixas{% endblock %}
 {% block window %}Despesas fixas mensais{% endblock %}
 
 {% block content %}
 <h1>Despesas fixas</h1>
+<div class="page-guide">
+    <span class="page-guide-icon" aria-hidden="true">{{ icons.icon('info', 18) }}</span>
+    <div class="guide-copy">
+        <p>As marcações são por mês, então todo mês começa pendente. Clique numa caixa para alternar a conta entre pendente e paga. A marcação vale só para {{ month }} &mdash; {{ next_month }} recomeça pendente com a mesma lista.</p>
+    </div>
+</div>
 
 <div class="monthbar">
     <a href="/fixed?month={{ prev_month }}">&laquo; {{ prev_month }}</a>
     <a href="/fixed?month={{ next_month }}">{{ month_title(next_month) }} &raquo;</a>
     <span class="current">{{ month_title(month) }}</span>
     {% if not is_current_month %}<a href="/fixed"><b>voltar para este mês</b></a>{% endif %}
-    <span class="spacer"></span>
-    <span class="hint">As marcações são por mês, então todo mês começa pendente.</span>
 </div>
 
 <div class="cards">
@@ -86,10 +91,6 @@
         </tr>
     </tfoot>
 </table></div>
-<p class="hint">
-    Clique numa caixa para alternar a conta entre pendente e paga. A marcação vale só
-    para {{ month }} &mdash; {{ next_month }} recomeça pendente com a mesma lista.
-</p>
 {% else %}
 <p class="muted">Nenhuma despesa fixa ainda. Adicione a primeira abaixo.</p>
 {% endif %}
@@ -107,7 +108,7 @@
                 <label>Dia de vencimento <input type="number" name="due_day" min="1" max="31" size="4"></label>
                 <button type="submit">Adicionar despesa</button>
             </div>
-            <p class="hint">O dia de vencimento é opcional; ele só define a ordem da lista.</p>
+            <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>O dia de vencimento é opcional; ele só define a ordem da lista.</span></div>
         </form>
     </fieldset>
 </details>

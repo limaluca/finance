@@ -1,3 +1,4 @@
+{% import "_icons.html" as icons %}
 {% if flow %}
 <section class="overview-section" id="money-flow">
     <h2>Fluxo do mês &mdash; {{ month_title(month) }}</h2>
@@ -6,8 +7,8 @@
     {% else %}
     {% if flow.over_cents %}
     <div class="alert">
-        <b>As despesas passam da renda em {{ money(flow.over_cents) }}.</b>
-        O fluxo mostra para onde o dinheiro foi neste mês.
+        <span class="notice-icon" aria-hidden="true">{{ icons.icon('alert', 18) }}</span>
+        <div class="notice-copy"><b>As despesas passam da renda em {{ money(flow.over_cents) }}.</b><p>O fluxo mostra para onde o dinheiro foi neste mês.</p></div>
     </div>
     {% endif %}
     <div class="flow-card">
@@ -93,8 +94,7 @@
         {% endif %}
     </div>
     {% if not flow.has_income %}
-    <p class="hint">Sem renda definida em Configurações: o fluxo começa pelo total do mês.
-        <a href="/settings">Definir renda</a> para ver também a sobra.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Sem renda definida em Configurações: o fluxo começa pelo total do mês. <a href="/settings">Definir renda</a> para ver também a sobra.</span></div>
     {% endif %}
     {% endif %}
 </section>

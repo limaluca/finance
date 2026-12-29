@@ -347,6 +347,12 @@ def latest_statement_total(bank: str, month: str) -> int | None:
     return int(row["statement_total_cents"]) if row else None
 
 
+def update_import_parsed_json(import_id: int, parsed_json: str) -> None:
+    with connect() as conn:
+        conn.execute("UPDATE imports SET parsed_json = ? WHERE id = ?",
+                     (parsed_json, import_id))
+
+
 def get_batch(batch_id: str) -> list[sqlite3.Row]:
     with connect() as conn:
         return conn.execute(

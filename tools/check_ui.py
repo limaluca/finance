@@ -95,8 +95,8 @@ def run() -> int:
                   "Mercado teste" in default_body and "Hotel antigo" not in default_body
                   and "Mercado teste" in all_body and "Hotel antigo" in all_body
                   and "Hotel antigo" in old_body and "Mercado teste" not in old_body)
-            default_panel = default_body.split('<fieldset class="filter-panel">', 1)[1].split("</fieldset>", 1)[0]
-            all_panel = all_body.split('<fieldset class="filter-panel">', 1)[1].split("</fieldset>", 1)[0]
+            default_panel = default_body.split('<section class="filter-panel"', 1)[1].split("</section>", 1)[0]
+            all_panel = all_body.split('<section class="filter-panel"', 1)[1].split("</section>", 1)[0]
             check("filter choices come only from banks/categories in the current range",
                   ">Supermercado</a>" in default_panel
                   and ">Viagem</a>" not in default_panel
@@ -104,9 +104,15 @@ def run() -> int:
                   and ">Viagem</a>" in all_panel and ">Supermercado</a>" in all_panel
                   and ">Pets</a>" not in all_panel
                   and 'value="BB"' not in all_panel)
-            check("categories live as tags inside the filter panel, not a separate section",
-                  'class="category-tags"' in default_panel
-                  and 'class="category-chip category-tag' in default_panel
+            check("filter groups and categories share one aligned chip layout",
+                  'category-tags filter-chips' in default_panel
+                  and 'class="filter-chip' in default_panel
+                  and 'class="filter-group-title">Período</h2>' in default_panel
+                  and 'class="filter-group-title">Categoria</h2>' in default_panel
+                  and 'class="filter-group-title">Filtros adicionais</h2>' in default_panel
+                  and 'category-tags-label' not in default_panel
+                  and "MÊS INICIAL" not in default_panel
+                  and "<legend>Período e filtros</legend>" not in default_body
                   and "<h2>Por categoria</h2>" not in default_body
                   and "<h2>Por categoria</h2>" not in all_body)
             category_filtered = main.dashboard(_request(
@@ -139,12 +145,33 @@ def run() -> int:
                   'id="dashboard-content"' in default_body
                   and 'id="spending-filters"' in default_body
                   and "fetch(url" in default_body and "history.pushState" in default_body)
-            check("category tags are links, not underlined text",
-                  'class="category-chip category-tag' in default_body
+            check("category tags are filter chips, not underlined text",
+                  'class="filter-chip' in default_body
                   and 'href="/?category=' in default_body)
             base_css = (Path(__file__).resolve().parent.parent / "app" / "static" / "style.css").read_text()
             check("numeric table headers align with right-aligned values",
                   "table.grid th.num { text-align: right; }" in base_css)
+            check("filter panels share the aligned chip and field component",
+                  ".filter-panel" in base_css and ".filter-group-title" in base_css
+                  and ".filter-chip::before" in base_css
+                  and ".filter-fields" in base_css and ".filter-summary" in base_css)
+            check("page guidance and section notes have dedicated layout styles",
+                  ".page-guide" in base_css and ".section-note" in base_css
+                  and ".notice-copy" in base_css and ".cycle-list" in base_css)
+
+            installments_html = main.installments_page(
+                _request("/installments")).body.decode("utf-8")
+            subscriptions_html = main.subscriptions_page(
+                _request("/subscriptions")).body.decode("utf-8")
+            check("Parcelas and Assinaturas use the same filter panel pattern",
+                  'id="installment-filters-panel"' in installments_html
+                  and 'id="subscription-filter-panel"' in subscriptions_html
+                  and 'class="filter-group-title"' in installments_html
+                  and 'class="filter-group-title"' in subscriptions_html
+                  and 'class="filter-chip' in installments_html
+                  and 'class="filter-chip' in subscriptions_html
+                  and "<legend>Filtro</legend>" not in installments_html
+                  and "<legend>Filtro</legend>" not in subscriptions_html)
 
             dash = main.dashboard(_request("/", query="statement=2027-01"))
             dash_body = dash.body.decode("utf-8")
@@ -278,6 +305,13 @@ def run() -> int:
                   and "R$ 7.200,00" in overview_body
                   and "PLR" in overview_body
                   and "Férias — Férias do mês" in overview_body)
+            check("instructional copy is grouped into guides and notes",
+                  'class="page-guide"' in rules_body
+                  and 'class="section-note"' in rules_body
+                  and 'class="page-guide"' in installments_html
+                  and 'class="page-guide"' in overview_body
+                  and 'class="cycle-list"' in overview_body
+                  and 'class="section-note"' in default_body)
             next_overview = main.overview_page(_request(
                 "/overview", query=f"month={next_month}")).body.decode("utf-8")
             check("Extra income and Férias stay out of other months",

@@ -1,12 +1,15 @@
 {% extends "base.html" %}
+{% import "_icons.html" as icons %}
 {% block title %}Importar CSV{% endblock %}
 {% block window %}Importar CSV{% endblock %}
 
 {% block content %}
 <p class="page-back"><a class="button-secondary back-button" href="/settings">&larr; Voltar para Configurações</a></p>
 <h1>Importar um CSV</h1>
-<p>Mesmo formato que o app exporta: exporte, edite numa planilha e importe
-de volta. As linhas ainda passam pela tela de confirmação e duplicatas continuam bloqueadas.</p>
+<div class="page-guide">
+    <span class="page-guide-icon" aria-hidden="true">{{ icons.icon('info', 18) }}</span>
+    <div class="guide-copy"><p>Mesmo formato que o app exporta: exporte, edite numa planilha e importe de volta. As linhas ainda passam pela tela de confirmação e duplicatas continuam bloqueadas.</p></div>
+</div>
 
 <fieldset>
     <legend>Arquivo</legend>
@@ -34,7 +37,7 @@ de volta. As linhas ainda passam pela tela de confirmação e duplicatas continu
     </ul>
 </fieldset>
 
-<p class="hint">Para obter um arquivo neste formato, use <b>Exportar CSV</b> na página de gastos.</p>
+<div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Para obter um arquivo neste formato, use <b>Exportar CSV</b> na página de gastos.</span></div>
 {% endblock %}
 
 {% block status %}Aguardando um CSV{% endblock %}

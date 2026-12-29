@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_icons.html" as icons %}
 {% block title %}Visão geral{% endblock %}
 {% block window %}Visão geral{% endblock %}
 
@@ -18,7 +19,17 @@
     </form>
 </div>
 
-<p class="hint">Os gastos no cartão usam a fatura <b>{{ statement_month }}</b> e o ciclo de fatura de cada banco. Os demais valores usam o mês de referência escolhido. {% for bank in card_banks %}{{ bank }} fecha dia {{ cutoff_days[bank] }} · {{ statement_periods[bank] }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+<div class="page-guide">
+    <span class="page-guide-icon" aria-hidden="true">{{ icons.icon('info', 18) }}</span>
+    <div class="guide-copy">
+        <p>Os gastos no cartão usam a fatura <b>{{ statement_month }}</b> e o ciclo de fatura de cada banco. Os demais valores usam o mês de referência escolhido.</p>
+        <ul class="cycle-list">
+            {% for bank in card_banks %}
+            <li><b>{{ bank }}</b> fecha dia {{ cutoff_days[bank] }} <span class="cycle-period">{{ statement_periods[bank] }}</span></li>
+            {% endfor %}
+        </ul>
+    </div>
+</div>
 
 {% include "_money_flow.html" %}
 
@@ -54,7 +65,8 @@
     {% else %}
     <p class="muted">Sem registros neste mês. O resumo não tem valores a somar.</p>
     {% endif %}
-    <p class="hint">Usa o mesmo cálculo de quatro partes do Resumo. Fatura: {{ statement_month }}; compromissos: mês de referência {{ month }}. <a class="button-secondary" href="/summary?month={{ month }}">Abrir Resumo</a></p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Usa o mesmo cálculo de quatro partes do Resumo. Fatura: {{ statement_month }}; compromissos: mês de referência {{ month }}.</span></div>
+    <p><a class="button-secondary" href="/summary?month={{ month }}">Abrir Resumo</a></p>
 </section>
 
 <section class="overview-section" id="income-margin">
@@ -92,7 +104,7 @@
     {% else %}
     <p>Defina sua renda em <a href="/settings">Configurações</a> para ver renda e margem.</p>
     {% endif %}
-    <p class="hint">A renda mensal fixa vale para todos os meses; rendas extras e adiantamentos de Férias entram apenas no mês indicado, conforme Configurações.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>A renda mensal fixa vale para todos os meses; rendas extras e adiantamentos de Férias entram apenas no mês indicado, conforme Configurações.</span></div>
 </section>
 
 <section class="overview-section" id="installments">
@@ -166,7 +178,7 @@
 
 <section class="overview-section" id="card-spending">
     <h2>6. Gastos no cartão</h2>
-    <p class="hint">Fatura {{ statement_month }}. {% for bank in card_banks %}{{ bank }}: {{ statement_periods[bank] }}{% if current_statements[bank] == statement_month %} (aberta){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Fatura {{ statement_month }}. {% for bank in card_banks %}{{ bank }}: {{ statement_periods[bank] }}{% if current_statements[bank] == statement_month %} (aberta){% endif %}{% if not loop.last %} · {% endif %}{% endfor %}</span></div>
     {% if categories %}
     <h3>Por categoria</h3>
     <div class="overview-bars">
@@ -192,11 +204,11 @@
     <h2>7. Poupança</h2>
     {% if savings_cents is not none %}
     <p class="overview-savings-value">{{ money(savings_cents) }}</p>
-    <p class="hint">Última edição: {{ savings_updated[:19].replace('T', ' ') }} UTC</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Última edição: {{ savings_updated[:19].replace('T', ' ') }} UTC</span></div>
     {% else %}<p>Adicione sua poupança em <a href="/settings">Configurações</a>.</p>{% endif %}
 </section>
 
-<p class="hint">Esta visão geral mostra os dados registrados no app; é informação geral, não aconselhamento financeiro profissional.</p>
+<div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Esta visão geral mostra os dados registrados no app; é informação geral, não aconselhamento financeiro profissional.</span></div>
 {% endblock %}
 
 {% block status %}{{ month }} · Visão geral{% endblock %}

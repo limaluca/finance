@@ -1,11 +1,14 @@
 {% extends "base.html" %}
+{% import "_icons.html" as icons %}
 {% block title %}Regras de categoria{% endblock %}
 {% block window %}Regras de categoria{% endblock %}
 
 {% block content %}
 <h1>Regras de categoria aprendidas</h1>
-<p>Quando você muda uma categoria na tela de revisão, o estabelecimento fica guardado aqui
-e é aplicado automaticamente nas próximas importações. Exclua uma regra para esquecê-la.</p>
+<div class="page-guide">
+    <span class="page-guide-icon" aria-hidden="true">{{ icons.icon('info', 18) }}</span>
+    <div class="guide-copy"><p>Quando você muda uma categoria na tela de revisão, o estabelecimento fica guardado aqui e é aplicado automaticamente nas próximas importações. Exclua uma regra para esquecê-la.</p></div>
+</div>
 
 {% if rules %}
 <div class="table-scroll"><table class="grid">

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_bars.html" as bars %}
+{% import "_icons.html" as icons %}
 {% block title %}Assinaturas{% endblock %}
 {% block window %}Assinaturas mensais{% endblock %}
 
@@ -50,22 +51,24 @@
     {% if selected_bank %}<span class="muted">- só {{ selected_bank }}</span>{% endif %}
 </h2>
 
-<fieldset>
-    <legend>Filtro</legend>
-    <form method="get" action="/subscriptions" class="form-row">
-        <label>Banco
-            <select name="bank">
-                <option value="">Todos os bancos</option>
-                {% for b in banks %}
-                <option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}</option>
-                {% endfor %}
-            </select>
-        </label>
-        <button type="submit">Aplicar</button>
+<section class="filter-panel" id="subscription-filter-panel" aria-label="Filtros de assinaturas">
+    <div class="filter-group">
+        <h2 class="filter-group-title">Banco</h2>
+        <div class="filter-chips" role="group" aria-label="Filtrar por banco">
+            <a class="filter-chip {{ 'active' if not selected_bank else '' }}"
+               href="/subscriptions" {% if not selected_bank %}aria-current="true"{% endif %}>Todos os bancos</a>
+            {% for b in banks %}
+            <a class="filter-chip {{ 'active' if b == selected_bank else '' }}"
+               href="/subscriptions?bank={{ b | urlencode }}"
+               {% if b == selected_bank %}aria-current="true"{% endif %}>{{ b }}</a>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="filter-actions">
         <a class="button-secondary" href="/subscriptions">Limpar</a>
-        <span class="hint">{{ totals.count }} exibidas, {{ money(totals.monthly_cents) }} por mês</span>
-    </form>
-</fieldset>
+        <span class="filter-summary">{{ totals.count }} exibidas, {{ money(totals.monthly_cents) }} por mês</span>
+    </div>
+</section>
 
 {% if subscriptions %}
 <div class="table-scroll"><table class="grid">
@@ -105,7 +108,7 @@
 
 {% if unlinked_charges %}
 <h2>Cobranças marcadas como assinatura para revisar</h2>
-<p class="muted">Estas cobranças ficam fora dos gastos regulares, mas não estão ligadas a uma assinatura até você escolher uma.</p>
+<div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Estas cobranças ficam fora dos gastos regulares, mas não estão ligadas a uma assinatura até você escolher uma.</span></div>
 <div class="table-scroll"><table class="grid">
     <thead><tr><th>Data</th><th>Cobrança</th><th>Banco</th><th class="num">Valor</th><th>Vincular a</th></tr></thead>
     <tbody>

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_bars.html" as bars %}
+{% import "_icons.html" as icons %}
 {% block title %}Gastos{% endblock %}
 {% block window %}Gastos{% endblock %}
 
@@ -9,60 +10,75 @@
 <h1>Gastos no cartão</h1>
 
 <div id="dashboard-content">
-<fieldset class="filter-panel">
-    <legend>Período e filtros</legend>
-    <div class="range-presets">
-        <a class="row-action {{ 'active' if range_mode in ('open', 'statement') else '' }}"
-           href="{{ open_preset_url }}">Fatura aberta {{ building_statement }}</a>
-        <a class="row-action {{ 'active' if range_mode == 'all' else '' }}"
-           href="{{ all_preset_url }}">Todo o período</a>
-    </div>
-    <form method="get" action="/" class="form-row" id="spending-filters">
+<section class="filter-panel" id="spending-filters-panel" aria-label="Filtros de gastos">
+    <form method="get" action="/" id="spending-filters" class="filter-form">
         <input type="hidden" name="period" id="spending-period" value="{{ range_form_period }}">
-        <label>Mês inicial
-            <select name="start_month" onchange="document.getElementById('spending-period').value='months'">
-                <option value="">Escolha o mês</option>
-                {% for m in available_months %}<option value="{{ m }}" {% if m == range_start_month %}selected{% endif %}>{{ month_title(m) }}</option>{% endfor %}
-            </select>
-        </label>
-        <label>Mês final
-            <select name="end_month" onchange="document.getElementById('spending-period').value='months'">
-                <option value="">Escolha o mês</option>
-                {% for m in available_months %}<option value="{{ m }}" {% if m == range_end_month %}selected{% endif %}>{{ month_title(m) }}</option>{% endfor %}
-            </select>
-        </label>
-        <div class="category-tags" role="group" aria-label="Filtrar por categoria">
-            <span class="category-tags-label">Categoria</span>
-            <a class="category-chip category-tag {{ 'active' if not selected_category else '' }}"
-               href="/{% if category_link_query %}?{{ category_link_query }}{% endif %}">Todas</a>
-            {% for c in filter_categories %}
-            <a class="category-chip category-tag {{ 'active' if c == selected_category else '' }}"
-               href="/?category={{ c | urlencode }}{% if category_link_query %}&amp;{{ category_link_query }}{% endif %}">{{ c | cat }}</a>
-            {% endfor %}
+        <div class="filter-group">
+            <h2 class="filter-group-title">Período</h2>
+            <div class="filter-chips range-presets" role="group" aria-label="Período">
+                <a class="filter-chip {{ 'active' if range_mode in ('open', 'statement') else '' }}"
+                   href="{{ open_preset_url }}" {% if range_mode in ('open', 'statement') %}aria-current="true"{% endif %}>Fatura aberta {{ building_statement }}</a>
+                <a class="filter-chip {{ 'active' if range_mode == 'all' else '' }}"
+                   href="{{ all_preset_url }}" {% if range_mode == 'all' %}aria-current="true"{% endif %}>Todo o período</a>
+            </div>
+            <div class="filter-fields">
+                <label class="filter-field"><span>Mês inicial</span>
+                    <select name="start_month" onchange="document.getElementById('spending-period').value='months'">
+                        <option value="">Escolha o mês</option>
+                        {% for m in available_months %}<option value="{{ m }}" {% if m == range_start_month %}selected{% endif %}>{{ month_title(m) }}</option>{% endfor %}
+                    </select>
+                </label>
+                <label class="filter-field"><span>Mês final</span>
+                    <select name="end_month" onchange="document.getElementById('spending-period').value='months'">
+                        <option value="">Escolha o mês</option>
+                        {% for m in available_months %}<option value="{{ m }}" {% if m == range_end_month %}selected{% endif %}>{{ month_title(m) }}</option>{% endfor %}
+                    </select>
+                </label>
+            </div>
         </div>
-        <label>Banco
-            <select name="bank">
-                <option value="">Todos os bancos</option>
-                {% for b in bank_filters %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
-            </select>
-        </label>
-        {% if filter_verbas %}
-        <label>Férias
-            <select name="ferias">
-                <option value="">Todas</option>
-                {% for v in filter_verbas %}<option value="{{ v.id }}" {% if v.id == selected_verba %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
-            </select>
-        </label>
-        {% endif %}
-        <label>Estabelecimento <input type="text" name="q" value="{{ search }}" size="18"></label>
+        <div class="filter-group">
+            <h2 class="filter-group-title">Categoria</h2>
+            <div class="category-tags filter-chips" role="group" aria-label="Filtrar por categoria">
+                <a class="filter-chip {{ 'active' if not selected_category else '' }}"
+                   href="/{% if category_link_query %}?{{ category_link_query }}{% endif %}" {% if not selected_category %}aria-current="true"{% endif %}>Todas</a>
+                {% for c in filter_categories %}
+                <a class="filter-chip {{ 'active' if c == selected_category else '' }}"
+                   href="/?category={{ c | urlencode }}{% if category_link_query %}&amp;{{ category_link_query }}{% endif %}" {% if c == selected_category %}aria-current="true"{% endif %}>{{ c | cat }}</a>
+                {% endfor %}
+            </div>
+        </div>
+        <div class="filter-group">
+            <h2 class="filter-group-title">Filtros adicionais</h2>
+            <div class="filter-fields">
+                <label class="filter-field"><span>Banco</span>
+                    <select name="bank">
+                        <option value="">Todos os bancos</option>
+                        {% for b in bank_filters %}<option value="{{ b }}" {% if b == selected_bank %}selected{% endif %}>{{ b }}</option>{% endfor %}
+                    </select>
+                </label>
+                {% if filter_verbas %}
+                <label class="filter-field"><span>Férias</span>
+                    <select name="ferias">
+                        <option value="">Todas</option>
+                        {% for v in filter_verbas %}<option value="{{ v.id }}" {% if v.id == selected_verba %}selected{% endif %}>{{ v.name }}</option>{% endfor %}
+                    </select>
+                </label>
+                {% endif %}
+                <label class="filter-field"><span>Estabelecimento</span>
+                    <input type="text" name="q" value="{{ search }}" size="18">
+                </label>
+            </div>
+        </div>
         <input type="hidden" name="sort" value="{{ sort }}">
         <input type="hidden" name="dir" value="{{ direction }}">
-        <button type="submit">Aplicar</button>
-        <a class="button-secondary" href="/">Limpar</a>
-        <a class="button-secondary" href="/export.csv{% if export_query %}?{{ export_query }}{% endif %}">Exportar CSV</a>
-        <span class="hint">({{ total_count }} linha(s))</span>
+        <div class="filter-actions">
+            <button type="submit">Aplicar</button>
+            <a class="button-secondary" href="/">Limpar</a>
+            <a class="button-secondary" href="/export.csv{% if export_query %}?{{ export_query }}{% endif %}">Exportar CSV</a>
+            <span class="filter-summary">{{ total_count }} linha(s)</span>
+        </div>
     </form>
-</fieldset>
+</section>
 
 <div class="cards">
     <div class="card big">
@@ -82,7 +98,7 @@
     </div>
 </div>
 
-<p class="hint">Gerencie bancos e fechamentos de fatura em <a href="/settings"><b>Configurações</b></a>.</p>
+<div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Gerencie bancos e fechamentos de fatura em <a href="/settings"><b>Configurações</b></a>.</span></div>
 
 <details class="fieldset-toggle">
     <summary>Limite de gastos</summary>
@@ -129,10 +145,7 @@
         para compensar.
     </div>
     {% else %}
-    <p class="hint">
-        {{ money(spend_limit.left_today_cents) }} de hoje
-        ({{ money(spend_limit.per_day_cents) }}) ainda não foi gasto.
-    </p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>{{ money(spend_limit.left_today_cents) }} de hoje ({{ money(spend_limit.per_day_cents) }}) ainda não foi gasto.</span></div>
     {% endif %}
     {% endif %}
 
@@ -142,8 +155,8 @@
         <label>e precisa durar até
             <input type="date" name="until" value="{{ spend_limit.until if spend_limit else month_end }}" required></label>
         <button type="submit">{% if spend_limit %}Substituir o limite{% else %}Calcular meu orçamento diário{% endif %}</button>
-        <span class="hint">Compras que já estão na lista não consomem o limite; as novas consomem.</span>
     </form>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Compras que já estão na lista não consomem o limite; as novas consomem.</span></div>
     {% if spend_limit %}
     <form method="post" action="/spending-limit/clear"
           onsubmit="return confirm('Remover o limite de gastos?')">
@@ -170,8 +183,7 @@
         {% endfor %}
         </tbody>
     </table></div>
-    <p class="hint">Esses lançamentos continuam contando como despesas normais nas
-    categorias e totais. Clique no nome para filtrar a lista.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Esses lançamentos continuam contando como despesas normais nas categorias e totais. Clique no nome para filtrar a lista.</span></div>
 </details>
 {% endif %}
 {% if recurring_other_count %}
@@ -205,8 +217,8 @@
         </select>
         <button type="submit"><b>Aplicar às selecionadas</b></button>
     </span>
-    <span class="hint">Clique no título da coluna para ordenar. Clique de novo para inverter.</span>
 </div>
+<div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Clique no título da coluna para ordenar. Clique de novo para inverter.</span></div>
 
 {% macro header(key, label, extra='') -%}
     {%- set link = sort_links[key] -%}
@@ -256,7 +268,7 @@
         <span class="action-button"><b>Ver lançamentos de {{ other_banks }}
         ({{ other_transactions|length }}) &middot; {{ money(other_total) }}</b></span>
     </summary>
-    <p class="hint">Despesas de outros cartões nesta fatura, fora da lista principal de {{ main_bank }}.</p>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Despesas de outros cartões nesta fatura, fora da lista principal de {{ main_bank }}.</span></div>
     <div class="table-scroll"><table class="grid">
         <thead>
             <tr><th>Data</th><th>Dia</th><th>Estabelecimento</th><th>Cartão</th>

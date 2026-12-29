@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% import "_icons.html" as icons %}
 {% block title %}Editar lançamento{% endblock %}
 {% block window %}Editar lançamento #{{ tx.id }}{% endblock %}
 
@@ -46,25 +47,22 @@
     </form>
 </fieldset>
 
-<p class="hint">
-    Dia da semana: <b>{{ weekday_long(tx.occurred_on) }}</b>
-</p>
-
-{% if tx.raw_line %}
-<p class="hint">Lido da captura como: <code>{{ tx.raw_line }}</code></p>
-{% endif %}
-{% if tx.installment_id %}
-<p class="hint">Vinculado a um plano de parcelas. A parcela atual fica no histórico com o selo
-“parcela” e é contada pelo plano na tela de Parcelas, não duas vezes.</p>
-{% endif %}
+<div class="page-guide">
+    <span class="page-guide-icon" aria-hidden="true">{{ icons.icon('info', 18) }}</span>
+    <div class="guide-copy">
+        <p>Dia da semana: <b>{{ weekday_long(tx.occurred_on) }}</b></p>
+        {% if tx.raw_line %}<p>Lido da captura como: <code>{{ tx.raw_line }}</code></p>{% endif %}
+        {% if tx.installment_id %}<p>Vinculado a um plano de parcelas. A parcela atual fica no histórico com o selo “parcela” e é contada pelo plano na tela de Parcelas, não duas vezes.</p>{% endif %}
+    </div>
+</div>
 
 <fieldset>
     <legend>Zona de risco</legend>
     <form method="post" action="/transactions/{{ tx.id }}/delete"
           onsubmit="return confirm('Excluir este lançamento de vez?')">
         <button type="submit" class="button-danger">Excluir este lançamento</button>
-        <span class="hint">Ele não volta, mas você pode importar de novo.</span>
     </form>
+    <div class="section-note"><span class="section-note-icon" aria-hidden="true">{{ icons.icon('info', 15) }}</span><span>Ele não volta, mas você pode importar de novo.</span></div>
 </fieldset>
 {% endblock %}
 

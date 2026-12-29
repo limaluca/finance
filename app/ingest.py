@@ -147,12 +147,10 @@ def ingest_images(items: list[dict], engine: str | None = None,
 
     # Resolve uncertain dates using the same purchase in a neighbouring screen.
     parsing.reconcile_screenshot_dates([item["parsed"] for item in pending])
-    index = db.duplicate_index()
     total_rows = 0
     for item in pending:
         result = item["result"]
         parsed = item["parsed"]
-        dedupe.annotate(parsed, index)
         total_rows += len(parsed)
         db.create_import(
             filename=item["filename"],
@@ -168,8 +166,41 @@ def ingest_images(items: list[dict], engine: str | None = None,
             statement_total_cents=item["statement_total_cents"],
             card_bank=chosen_card,
         )
+    # Re-annotate the whole pending batch so a screenshot arriving later in the
+    # day is checked against earlier pending screenshots, not only the DB.
+    refresh_batch_duplicates(batch_id)
     return {"batch_id": batch_id, "failures": failures, "rows": total_rows,
             "imports": len(pending), "card": chosen_card}
+
+
+def refresh_batch_duplicates(batch_id: str) -> None:
+    """Recompute duplicate flags for every pending import in a batch in order.
+
+    The index starts from saved transactions and accumulates rows from earlier
+    pending images, so repeated rows in a later same-day screenshot are locked.
+    """
+    records = [record for record in db.get_batch(batch_id)
+               if record["status"] == "pending"]
+    if not records:
+        return
+    index = db.duplicate_index()
+    batch_card = db.batch_card(batch_id) or "Inter"
+    for record in records:
+        rows = json.loads(record["parsed_json"] or "[]")
+        default_bank = record["card_bank"] or batch_card
+        normalized = [(row.get("occurred_on") or "", row.get("merchant") or "",
+                       int(row.get("amount_cents") or 0),
+                       row.get("date_source") or "",
+                       row.get("bank") or default_bank)
+                      for row in rows]
+        matches = index.cover(normalized, where="batch")
+        for row, match in zip(rows, matches):
+            row["duplicate"] = match is not None
+            row["duplicate_kind"] = match.kind if match else ""
+            row["duplicate_note"] = match.describe() if match else ""
+            row["duplicate_transaction_id"] = match.transaction_id if match else None
+        db.update_import_parsed_json(
+            record["id"], json.dumps(rows, ensure_ascii=False))
 
 
 def batch_rows(batch_id: str) -> list[dict]:
